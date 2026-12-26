@@ -14,7 +14,7 @@ from .extraction.cleanup import clean
 from .extraction.slicer import slice_introduction
 from .readers import choose_reader, devices
 from .readers.client import ReaderClient, ReaderError, ReaderStopped
-from .settings import Settings, free_gpus, free_memory_mb
+from .settings import Settings, free_memory_mb
 
 FOUND = ("ok", "unsure_end", "recovered")
 NO_HEADING_PAGES = 12  # stop looking here, except in long documents such as theses
@@ -98,15 +98,17 @@ def prepare_all(paths, threads, **options):
 
 
 def extract_folder(folder, project, mode="auto", *, settings=None, gpus=None, again=False, log=None,
-                   on_result=None, stop=None, make_client=ReaderClient):
+                   on_result=None, on_start=None, stop=None, make_client=ReaderClient):
     """Extract every paper in the folder and save each result as soon as it is ready.
 
-    Papers already done in the same mode are skipped, unless they failed, their file changed or again is True.
-    on_result(result, done, total) reports progress. Setting the stop event ends the run after the current papers.
+    Papers already done in the same mode are skipped, unless they failed or their file changed. Papers that the
+    user has reviewed or edited are always skipped. With again=True, every paper is read again.
+    on_start(total) is called before reading starts, and on_result(result, done, total) after each paper.
+    Setting the stop event ends the run after the current papers.
     Returns the new results.
     """
     settings = settings or Settings.load()
-    gpus = free_gpus() if gpus is None else gpus
+    gpus = settings.usable_gpus() if gpus is None else gpus
     stop = stop or threading.Event()
     paddle_ready = settings.has_paddle(bool(gpus))
     known = {row["file"]: row for row in project.papers()}
@@ -116,6 +118,8 @@ def extract_folder(folder, project, mode="auto", *, settings=None, gpus=None, ag
     prepared = prepare_all(paths, settings.threads(), mode=mode, paddle_ready=paddle_ready, has_gpu=bool(gpus))
     for path, (result, reader) in zip(paths, prepared):
         old = known.get(path.name)
+        if old and not again and (old["review"] or old["edited"] is not None):  # never overwrite the user's work
+            continue
         if old and not again and old["state"] != "failed" and (old["sha256"], old["mode"]) == (result.sha256, mode):
             continue
         if reader is None:
@@ -123,6 +127,9 @@ def extract_folder(folder, project, mode="auto", *, settings=None, gpus=None, ag
         else:
             jobs.setdefault(reader, []).append((path, result))
     total = len(results) + sum(map(len, jobs.values()))
+
+    if on_start:
+        on_start(total)
 
     lock = threading.Lock()
     finished = []

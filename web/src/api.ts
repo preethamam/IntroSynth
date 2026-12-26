@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useState } from "react";
+
+export type Category = "review" | "ready" | "failed" | "excluded";
+export type Mode = "auto" | "best" | "faster";
+
+export interface Flag {
+  code: string;
+  message: string;
+}
+
+export interface PaperRow {
+  id: number;
+  file: string;
+  title: string;
+  category: Category;
+  review: "" | "accepted" | "excluded";
+  flags: Flag[];
+  words: number;
+  cited: number;
+  unclear: number;
+  chosen: number; // 1: the user has chosen references
+  edited: number;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  folder: string;
+  mode: Mode;
+  counts: Record<Category, number>;
+}
+
+export interface Project extends ProjectSummary {
+  papers: PaperRow[];
+  folder_found: boolean;
+  waiting: number;
+  unfinished: boolean;
+}
+
+export interface Citation {
+  marker: string;
+  problem: string;
+  id: number;
+  chosen: boolean; // linked by the user
+  note: string; // why the app linked a citation that was unclear at first
+  entries: number[]; // IDs of references
+  candidates: number[]; // references that may fit
+}
+
+export interface Sentence {
+  id: number;
+  paragraph: number;
+  text: string;
+  citations: Citation[];
+}
+
+export interface Work {
+  id: number;
+  source: string;
+  text: string;
+  record: {
+    title?: string;
+    authors?: [string, string][];
+    year?: number | null;
+    container?: string;
+    volume?: string;
+    issue?: string;
+    pages?: string;
+    doi?: string;
+    arxiv?: string;
+    check?: string;
+  };
+}
+
+export interface Paper {
+  id: number;
+  file: string;
+  title: string;
+  category: Category;
+  review: PaperRow["review"];
+  flags: Flag[];
+  removed: [string, string][];
+  edited: boolean;
+  text: string;
+  sentences: Sentence[];
+  works: Record<string, Work>;
+  references: Entry[]; // the paper's whole reference list
+}
+
+export interface Entry {
+  id: number;
+  label: string | null;
+  text: string;
+  work: number | null;
+  cited: boolean; // by the introduction
+}
+
+export interface Job {
+  project?: string;
+  active?: boolean;
+  step?: "reading" | "linking" | "lookup";
+  message?: string;
+  done?: number;
+  total?: number;
+  error?: string;
+  stopping?: boolean;
+  seconds?: number;
+}
+
+export interface Preferences {
+  contact_email: string;
+  cpu_percent: number;
+  gpus: string;
+}
+
+export interface System {
+  gpus: { number: number; name: string }[];
+  usable_gpus: number[];
+  threads: number;
+  docling: boolean;
+  paddle: boolean;
+  preferences: Preferences;
+}
+
+/** Ask the Python side. An error carries a message that can be shown to the user. */
+export async function ask<T>(address: string, method = "GET", body?: unknown): Promise<T> {
+  let answer: Response;
+  try {
+    answer = await fetch(`/api/${address}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("The app is not running any more. Start it again and use the page that it opens.");
+  }
+  const data = await answer.json().catch(() => null);
+  if (!answer.ok) {
+    throw new Error(typeof data?.detail === "string" ? data.detail : "Something in this form is not valid.");
+  }
+  return data;
+}
+
+/** Data from the Python side, with a function that fetches it again. */
+export function useData<T>(address: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const refresh = useCallback(async () => {
+    try {
+      setData(await ask<T>(address));
+      setError("");
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }, [address]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  return { data, setData, error, refresh };
+}

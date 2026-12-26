@@ -1,5 +1,5 @@
 """Build the references of a project: read the lists, link the sentences, look up the works and merge duplicates."""
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -7,13 +7,13 @@ import pypdfium2 as pdfium
 from rapidfuzz import fuzz
 
 from ..extraction.pdf import stored_text
-from ..extraction.slicer import split_heading
 from ..settings import Settings
 from .bibliography import Entry, read_bibliography
 from .citations import entry_names, letters, link
-from .lookup import Lookup, Offline
+from .lookup import MOST_AT_ONCE, Lookup, Offline
 from .matching import find_arxiv, find_doi, fits, guess_title, years
 from .scans import read_scans
+from .settle import settle
 
 SAME_TITLE = 25  # letters; shorter titles are not enough to merge two references without an identifier
 SAME_SCORE = 95  # percent; titles are printed with small differences
@@ -43,15 +43,6 @@ def read_paper(path):
         return [], ""
 
 
-def title_of(markdown):
-    """The paper's own title: its first heading with several words."""
-    for line in markdown.split("\n"):
-        heading = split_heading(line)
-        if heading and len(heading[1].split()) >= 4:
-            return heading[1]
-    return ""
-
-
 def _add_scans(project, papers, paths, read, settings, log, say):
     """Read the lists of scanned papers with a reader. Slow, so the result is kept until the file changes."""
     question = lambda paper: f"scanned list:{paper['sha256']}"
@@ -66,11 +57,11 @@ def _add_scans(project, papers, paths, read, settings, log, say):
         read[i] = [Entry(*entry) for entry in project.get(question(papers[i])) or []], read[i][1]
 
 
-def link_project(project, folder, *, online=True, lookup=None, progress=None, settings=None, log=None):
+def link_project(project, folder, *, online=True, lookup=None, progress=None, settings=None, log=None, stop=None):
     """Read the reference lists of all papers that have an introduction, and link everything. Can be repeated."""
     say = progress or (lambda message: None)
     settings = settings or Settings.load()
-    papers = [paper for paper in project.papers() if paper["introduction"]]
+    papers = [paper for paper in project.papers() if paper["introduction"] or paper["edited"]]
     paths = [Path(folder) / paper["file"] for paper in papers]
     say(f"Reading the reference lists of {len(papers)} papers")
     processes = min(settings.threads(), len(papers) // 4)
@@ -82,25 +73,34 @@ def link_project(project, folder, *, online=True, lookup=None, progress=None, se
     _add_scans(project, papers, paths, read, settings, log, say)
 
     report = Report(papers=len(papers))
+    possible = set()  # entries that may be cited; they are looked up as well, because settling needs their details
     for paper, (entries, _) in zip(papers, read):
-        sentences = link(paper["introduction"], entries)
+        sentences = link(project.text(paper["id"]), entries)  # read again, because the user may have edited it meanwhile
         project.save_references(paper["id"], entries, sentences)
+        ids = [entry["id"] for entry in project.entries(paper["id"])]
+        possible |= {ids[i] for sentence in sentences for citation in sentence.citations for i in citation.candidates}
         report.citations += sum(len(sentence.citations) for sentence in sentences)
-        report.problems += sum(bool(citation.problem) for sentence in sentences for citation in sentence.citations)
         if not any(sentence.citations for sentence in sentences):
             report.no_citations.append(paper["file"])
         if not entries:
             report.no_list.append(paper["file"])
 
     items = _items(project, papers, [doi for _, doi in read])
-    if online:
-        try:
-            _look_up(items, lookup or Lookup(project), say)
-        except Offline as error:
-            report.not_looked_up = str(error)
+    for item in items:
+        item.cited = item.cited or item.entry_id in possible
+    lookup = lookup or Lookup(project, stop=stop, email=settings.contact_email, online=online)
+    try:
+        _look_up(items, lookup, say)
+    except Offline as error:
+        report.not_looked_up = str(error)
+        lookup.online = False  # still use every answer that was saved before
+        _look_up(items, lookup, say)
     groups = _group(items)
     works = [_work(group) for group in groups]
     project.save_works(works)
+    say("Settling unclear citations")
+    settle(project, papers, paths, read, lookup, settings, log)
+    report.problems = sum(paper["unclear"] for paper in project.overview())
     report.to_check = sum(bool(work["record"] and work["record"].get("check")) for work in works)
     report.entries = sum(item.entry_id is not None for item in items)
     report.works = len(groups)
@@ -126,7 +126,7 @@ def _items(project, papers, dois):
         for row in project.entries()
     ]
     for paper, doi in zip(papers, dois):
-        items.append(Item(title_of(paper["markdown"]), paper_id=paper["id"], cited=True, doi=doi))
+        items.append(Item(paper["title"], paper_id=paper["id"], cited=True, doi=doi))
     return items
 
 
@@ -177,15 +177,21 @@ def _look_up(items, lookup, say):
     match_known()
 
     waiting = [item for item in items if item.cited and not item.record and len(item.text) > 30]
-    for number, item in enumerate(waiting, 1):
-        if number % 25 == 1:
-            say(f"Searching for cited works: {number} of {len(waiting)}")
-        same = guess_title(item.text)
-        item.record = next((record for record in lookup.search(item.text) if fits(record, item.text)), None)
-        if item.record and same:  # the same work in other papers needs no search of its own
-            for other in waiting[number:]:
-                if not other.record and fits(item.record, other.text):
-                    other.record = item.record
+    done = 0
+    with ThreadPoolExecutor(MOST_AT_ONCE) as pool:
+        while done < len(waiting):
+            say(f"Searching for cited works: {done} of {len(waiting)}")
+            now = []  # as many as may be asked at the same time
+            while done < len(waiting) and len(now) < lookup.crossref.at_once:
+                if not waiting[done].record:
+                    now.append(waiting[done])
+                done += 1
+            for item, records in zip(now, pool.map(lambda item: lookup.search(item.text), now)):
+                item.record = item.record or next((record for record in records if fits(record, item.text)), None)
+                if item.record:  # the same work in other papers needs no search of its own
+                    for other in waiting[done:]:
+                        if not other.record and fits(item.record, other.text):
+                            other.record = item.record
 
 
 def _group(items):

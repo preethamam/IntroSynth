@@ -5,7 +5,7 @@ import threading
 from ..extraction.cleanup import clean
 from ..readers import choose_reader, devices
 from ..readers.client import ReaderClient, ReaderError, ReaderStopped
-from ..settings import free_gpus, free_memory_mb
+from ..settings import free_memory_mb
 from .bibliography import HEADING, Line, split_entries
 
 STEP = 4  # pages at a time, from the last page backwards
@@ -37,7 +37,7 @@ def read_one(client, path, pages):
 def read_scans(papers, settings, log=None, make_client=ReaderClient):
     """papers: [(path, number of pages)]. Return {path: entries}. A paper that can't be read gets no entries."""
     found = {path: [] for path, _ in papers}
-    gpus = free_gpus()
+    gpus = settings.usable_gpus()
     reader = choose_reader("auto", True, settings.has_paddle(bool(gpus)), bool(gpus))
     waiting = queue.SimpleQueue()
     for paper in papers:

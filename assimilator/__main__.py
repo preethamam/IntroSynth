@@ -1,4 +1,4 @@
-"""Command line: python -m assimilator extract|references "<folder of PDFs>" --project "<file>.sqlite" """
+"""Command line: python -m assimilator app, or extract|references "<folder of PDFs>" --project "<file>.sqlite" """
 import argparse
 import csv
 import signal
@@ -32,7 +32,7 @@ def link_references(options):
     with Project(options.project) as project, open(options.project.with_suffix(".log"), "a", encoding="utf-8") as log:
         report = link_project(project, options.folder, online=not options.offline, log=log, progress=lambda message: print(message, flush=True))
     print(f"{report.entries} references in {report.papers} papers are {report.works} different works. {report.found_online} were found online, and {report.to_check} of these need checking.")
-    print(f"{report.citations} citations were linked, {report.problems} of them need checking.")
+    print(f"The introductions cite references in {report.citations} places, and {report.problems} of these need checking.")
     for file in report.no_list:
         print(f"No reference list found: {file}")
     for file in report.no_citations:
@@ -58,7 +58,17 @@ def main():
     references.add_argument("folder", type=Path)
     references.add_argument("--project", type=Path, required=True, help="project file made by extract")
     references.add_argument("--offline", action="store_true", help="don't look up reference details online")
+    app = commands.add_parser("app", help="open the graphical app in the browser")
+    app.add_argument("--port", type=int, default=0)
+    app.add_argument("--no-browser", action="store_true", help="only print the address")
+    commands.add_parser("choose-folder")
     options = parser.parse_args()
+    if options.command == "app":
+        from .server.run import serve
+        return serve(options.port, not options.no_browser)
+    if options.command == "choose-folder":
+        from .server.dialog import show
+        return show()
     if not options.folder.is_dir():
         parser.error(f"Folder not found: {options.folder}")
     if options.command == "references":

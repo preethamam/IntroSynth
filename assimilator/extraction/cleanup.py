@@ -55,6 +55,42 @@ def reason(line, repeated=frozenset()):
     return None
 
 
+ENDS = re.compile(r"[.!?:;][\"”’')\]]*(?:\s*\$[^$]*\$|\s*\[[^\]]*\])?$")
+GOES_ON = re.compile(r"\b(?:a|an|the|of|in|on|at|to|for|by|with|from|and|or|as|than|between|such as)$")
+
+
+def join_split(text, whole):
+    """Join paragraphs that a page or column break has cut in the middle of a sentence."""
+    parts = re.split(r"\n\s*\n", text)
+    joined = parts[:1]
+    for part in parts[1:]:
+        before = joined[-1].rstrip()
+        prose = len(before.split()) > (4 if part[:1].islower() else 12) and not re.match(r"\s*#", before) and not ENDS.search(before)
+        if not (prose and (re.match(r"[a-z]", part) or GOES_ON.search(before) and re.match(r"[A-Z]", part))):
+            joined.append(part)
+            continue
+        word = re.search(r"([A-Za-z]+)-$", before)
+        end = re.match(r"[a-z]+", part)
+        if word and end:  # "ran-" and "dom" are one word, but "open-" and "source" keep the hyphen
+            one = re.search(rf"\b{word[1]}{end[0]}\b", whole, re.I)
+            joined[-1] = (before[:-1] if one else before) + part
+        else:
+            joined[-1] = f"{before} {part}"
+    return "\n\n".join(joined)
+
+
+def _labels(lines):
+    """Places of short lines, such as the words inside a figure, that stand between two halves of one sentence."""
+    for a, line in enumerate(lines):
+        if len(line.split()) <= 12 or line.lstrip().startswith("#") or ENDS.search(line.rstrip()):
+            continue
+        b = a + 1
+        while b < len(lines) and (not lines[b] or re.match(r"[A-Z(]", lines[b]) and len(lines[b].split()) <= 6 and lines[b].rstrip()[-1].isalnum()):
+            b += 1
+        if b < len(lines) and re.match(r"[a-z]", lines[b]) and any(lines[a + 1:b]):
+            yield a + 1, b
+
+
 def clean(text, whole=""):
     """Return (clean text, [(reason, line), ...]). whole = the tool's full output, used to spot repeated page headers."""
     count = Counter(plain(l) for l in whole.split("\n"))
@@ -76,8 +112,11 @@ def clean(text, whole=""):
     for i, (a, b) in enumerate(zip(full, full[1:])):       # a table title standing between "Table 1" and the table
         if why[a] == "caption" and not why[b] and i + 2 < len(full) and why[full[i + 2]] == "table" and len(lines[b].split()) <= 25:
             why[b] = "caption"
+    for a, b in _labels([lines[i] if not why[i] else "" for i in full]):
+        for i in full[a:b]:
+            why[i] = why[i] or "label"
     lines = [re.sub(r"</?div[^>]*>", "", l) for l in lines]   # layout tags around text that stays
     kept = "\n".join(l for l, w in zip(lines, why) if not w)
-    return re.sub(r"\n{3,}", "\n\n", kept).strip(), [(w, l) for l, w in zip(lines, why) if w]
+    return join_split(re.sub(r"\n{3,}", "\n\n", kept).strip(), whole), [(w, l) for l, w in zip(lines, why) if w]
 
 

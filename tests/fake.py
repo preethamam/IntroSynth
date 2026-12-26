@@ -9,16 +9,18 @@ def paper_markdown(body=BODY):
     return f"# A title\n\n## Abstract\n\nShort.\n\n## 1. Introduction\n\n{body}\n\n## 2. Methods\n\nMore."
 
 
-def make_pdf(path, pages=("",)):
-    """Write a PDF with one string of text per page."""
+def make_pdf(path, pages=("",), links=()):
+    """Write a PDF with one string of text per page. links: [((left, bottom, right, top) on page 1, target page, target height)]."""
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
     kids = []
     for text in pages:
         words = text.split()
-        lines = [" ".join(words[i:i + 10]) for i in range(0, len(words), 10)]
+        lines = text.split("\n") if "\n" in text else [" ".join(words[i:i + 10]) for i in range(0, len(words), 10)]
         content = "BT /F1 9 Tf 40 780 Td 11 TL " + " ".join(f"({line}) Tj T*" for line in lines) + " ET"
         objects.append(f"<< /Length {len(content)} >>\nstream\n{content}\nendstream")
-        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {len(objects)} 0 R "
+        annotations = " ".join(
+            f"<< /Type /Annot /Subtype /Link /Rect [{' '.join(map(str, box))}] /Dest [{3 + 2 * page} 0 R /XYZ null {top} null] >>" for box, page, top in links if not kids)
+        objects.append(f"<< /Type /Page /Annots [{annotations}] /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {len(objects)} 0 R "
                        "/Resources << /Font << /F1 3 0 R >> >> >>")
         kids.append(f"{len(objects)} 0 R")
     objects[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {len(kids)} >>"

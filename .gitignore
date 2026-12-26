@@ -11,6 +11,10 @@ docs/local/
 *.sqlite-journal
 *.log
 
+# Web pages, built with scripts/build_web.py
+assimilator/server/static/
+node_modules/
+
 # Python
 *.egg-info/
 .pytest_cache/

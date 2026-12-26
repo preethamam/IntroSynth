@@ -1,4 +1,5 @@
 """Where the reading tools are on this computer. Kept outside the project, so that no private path reaches Git."""
+import importlib.util
 import json
 import os
 import shutil
@@ -31,6 +32,8 @@ class Settings:
     paddle_model: str = ""  # PaddleOCR-VL GGUF files
     paddle_mmproj: str = ""
     cpu_percent: int = 80  # share of the processor threads to use
+    gpus: str = ""  # GPU numbers to use, such as "0,1", or "none"; empty: all with enough free memory
+    contact_email: str = ""  # optional, sent only to Crossref, which then answers faster
 
     @classmethod
     def load(cls):
@@ -38,6 +41,26 @@ class Settings:
         saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         known = {field.name for field in fields(cls)}
         return cls(**{key: value for key, value in saved.items() if key in known and value})
+
+    @classmethod
+    def save(cls, **changes):
+        """Change some settings and keep the others."""
+        path = settings_file()
+        saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({**saved, **changes}, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def has_docling(self):
+        if self.docling_python == sys.executable:
+            return importlib.util.find_spec("docling") is not None
+        return Path(self.docling_python).is_file()
+
+    def usable_gpus(self):
+        """The GPUs with enough free memory that the user allows, one entry per worker."""
+        if self.gpus == "none":
+            return []
+        allowed = {int(number) for number in self.gpus.split(",") if number.strip().isdigit()}
+        return [gpu for gpu in free_gpus() if not allowed or gpu in allowed]
 
     def threads(self):
         """How many processor threads the program may use."""
@@ -58,16 +81,26 @@ def free_memory_mb():
     return psutil.virtual_memory().available // 2**20
 
 
+def all_gpus():
+    """Every NVIDIA GPU: [{"number": 0, "name": "RTX A4500"}]."""
+    return [{"number": int(number), "name": name.strip()} for number, name in _ask_nvidia("name")]
+
+
 def free_gpus():
     """One entry per worker that fits: the number of an NVIDIA GPU. A GPU with room for two workers is listed twice."""
+    free = {int(number): int(memory) for number, memory in _ask_nvidia("memory.free") if memory.strip().isdigit()}
+    return [gpu for workers in (1, 2) for gpu, memory in free.items() if memory >= workers * WORKER_MB]
+
+
+def _ask_nvidia(field):
+    """[(GPU number, value)], or nothing without an NVIDIA GPU."""
     program = shutil.which("nvidia-smi")
     if not program:
         return []
-    query = [program, "--query-gpu=index,memory.free", "--format=csv,noheader,nounits"]
+    hidden = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    query = [program, f"--query-gpu=index,{field}", "--format=csv,noheader,nounits"]
     try:
-        output = subprocess.run(query, capture_output=True, text=True, timeout=20, check=True).stdout
+        output = subprocess.run(query, capture_output=True, text=True, timeout=20, check=True, **hidden).stdout
     except (subprocess.SubprocessError, OSError):
         return []
-    rows = [line.split(",") for line in output.splitlines() if line.count(",") == 1]
-    free = {int(number): int(memory) for number, memory in rows if memory.strip().isdigit()}
-    return [gpu for workers in (1, 2) for gpu, memory in free.items() if memory >= workers * WORKER_MB]
+    return [line.split(",", 1) for line in output.splitlines() if "," in line]

@@ -42,6 +42,15 @@ def split_heading(line):
     return value, text[number.end():].strip()
 
 
+def title_of(markdown):
+    """The paper's own title: its first heading with several words."""
+    for line in markdown.split("\n"):
+        heading = split_heading(line)
+        if heading and len(heading[1].split()) >= 4:
+            return heading[1]
+    return ""
+
+
 def is_stray(heading):
     """A reader sometimes marks a notice, a caption or a citation as a heading, such as "(c) ASCE" or "[23,34]"."""
     number, title = heading

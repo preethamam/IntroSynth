@@ -91,3 +91,28 @@ def test_other_doubts_are_flagged():
     assert codes("Only a few words [1].") == ["short"]
     for status in ("guessed", "recovered", "no_end", "unsure_end"):
         assert codes(BODY, status) == [status]
+
+
+@pytest.mark.parametrize("before, after, joined", [
+    ("used to segment the images of", "cracks in walls.", " "),
+    ("were used in public data sets such as", "KITTI and Cityscapes.", " "),
+    ("which were combined with ran-", "dom forests.", ""),
+    ("and we developed this open-", "source tool for it.", "-"),
+    ("were used to segment the images.", "of cracks in walls.", None),
+    ("were used to segment the images. $ ^{8} $", "cracks in walls.", None),
+    ("were used to segment the images", "Chief Scientist", None),
+])
+def test_paragraphs_split_by_a_page_break_are_joined(before, after, joined):
+    start = "In earlier studies on this topic many different methods "
+    text = clean(f"{start}{before}\n\n{after}", "A random forest is an open-source tool.")[0]
+    assert text == start + (f"{before}\n\n{after}" if joined is None else before.rstrip("-") + joined + after)
+
+
+def test_words_of_a_figure_inside_a_sentence_are_removed():
+    start = "This model in turn produces many different kinds of crack and label images. The"
+    end = "data are then used to train a network."
+    text, removed = clean(f"{start}\n\nAsphalt damage Transformation\n\nDomain Adaptation\n\n{end}")
+    assert text == f"{start} {end}"
+    assert [reason for reason, _ in removed] == ["label", "label"]
+    kept = f"{start[:-4]}\n\nDomain Adaptation\n\n{end}"  # the sentence before is complete, so this may be a heading
+    assert clean(kept)[0] == kept
