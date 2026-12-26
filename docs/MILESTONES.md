@@ -2,13 +2,13 @@
 
 Progress towards v2.0. The full scope is in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Now:** Milestone 3 is next. Last updated: 2026-12-25.
+**Now:** Milestone 4 is next. Last updated: 2026-12-26.
 
 | #  | Milestone         | Status      |
 | -- | ----------------- | ----------- |
 | 1  | Extraction test   | Done        |
 | 2  | Extraction engine | Done        |
-| 3  | References        | Not started |
+| 3  | References        | Done        |
 | 4  | First GUI         | Not started |
 | 5  | Drafting          | Not started |
 | 6  | Edit and export   | Not started |
@@ -48,10 +48,14 @@ Turn the test scripts into a reliable part of the app.
 
 Fix the wrong citations in v1.
 
-- [ ] Give every reference an ID that is unique across the project
-- [ ] Merge duplicate references
-- [ ] Complete reference details by online lookup
-- [ ] Link each sentence to the works it cites
+- [x] Read the reference list of every paper, including scans
+- [x] Give every reference an ID that is unique across the project
+- [x] Merge duplicate references (3,180 references in 66 papers are 1,971 different works)
+- [x] Complete reference details by online lookup (found for 991 of the 1,140 works that the introductions cite)
+- [x] Link each sentence to the works it cites (1,342 citations, 14 marked for checking)
+- [x] Check a sample of 20 citations by hand (all 20 correct)
+
+How it works: [REFERENCES.md](REFERENCES.md)
 
 ## 4. First GUI
 

@@ -1,4 +1,4 @@
-"""Command line: python -m assimilator extract "<folder of PDFs>" --project "<file>.sqlite" """
+"""Command line: python -m assimilator extract|references "<folder of PDFs>" --project "<file>.sqlite" """
 import argparse
 import csv
 import signal
@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .engine import extract_folder
 from .readers import MODES, ReaderUnavailable
+from .references.engine import link_project
 from .settings import Settings
 from .store import Project
 
@@ -27,6 +28,19 @@ def export(project, folder):
             (folder / f"{paper['id']:03d}.txt").write_text(paper["introduction"], encoding="utf-8")
 
 
+def link_references(options):
+    with Project(options.project) as project, open(options.project.with_suffix(".log"), "a", encoding="utf-8") as log:
+        report = link_project(project, options.folder, online=not options.offline, log=log, progress=lambda message: print(message, flush=True))
+    print(f"{report.entries} references in {report.papers} papers are {report.works} different works. {report.found_online} were found online, and {report.to_check} of these need checking.")
+    print(f"{report.citations} citations were linked, {report.problems} of them need checking.")
+    for file in report.no_list:
+        print(f"No reference list found: {file}")
+    for file in report.no_citations:
+        print(f"No citations found in the introduction: {file}")
+    if report.not_looked_up:
+        print(f"The online lookup stopped: {report.not_looked_up}. Run this again to continue.")
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
@@ -40,9 +54,17 @@ def main():
     extract.add_argument("--cpu", type=int, metavar="PERCENT", help="share of the processor threads to use, 1 to 100; default: 80")
     extract.add_argument("--again", action="store_true", help="also repeat papers that are already done")
     extract.add_argument("--export", type=Path, help="also write the introductions to this folder")
+    references = commands.add_parser("references", help="read the reference lists and link each sentence to the works it cites")
+    references.add_argument("folder", type=Path)
+    references.add_argument("--project", type=Path, required=True, help="project file made by extract")
+    references.add_argument("--offline", action="store_true", help="don't look up reference details online")
     options = parser.parse_args()
     if not options.folder.is_dir():
         parser.error(f"Folder not found: {options.folder}")
+    if options.command == "references":
+        if not options.project.is_file():
+            parser.error(f"Project not found: {options.project}")
+        return link_references(options)
     if options.cpu is not None and not 1 <= options.cpu <= 100:
         parser.error("--cpu must be between 1 and 100")
     settings = Settings.load()

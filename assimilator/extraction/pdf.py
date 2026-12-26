@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-_lock = threading.Lock()  # PDFium is not thread-safe
+lock = threading.Lock()  # PDFium is not thread-safe
 SCAN_PAGES = 6
 SCAN_COVER = 0.8  # share of the page covered by images
 SCAN_CHARS = 100
@@ -20,7 +20,7 @@ class PdfInfo:
 
 def inspect(path):
     """Page count, and whether the paper is a scan. Raises PdfiumError if the file can't be opened."""
-    with _lock, pdfium.PdfDocument(path) as doc:
+    with lock, pdfium.PdfDocument(path) as doc:
         count = len(doc)
         looked = min(count, SCAN_PAGES)
         scans = sum(_is_scan(doc[i]) for i in range(looked))
@@ -45,5 +45,5 @@ def _is_scan(page):
 
 def stored_text(path, last_page):
     """The text stored in the PDF, up to and including last_page (counted from 1)."""
-    with _lock, pdfium.PdfDocument(path) as doc:
+    with lock, pdfium.PdfDocument(path) as doc:
         return "\n".join(doc[i].get_textpage().get_text_bounded() for i in range(min(last_page, len(doc))))
