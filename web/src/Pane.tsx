@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ask, type Category, type Job, LISTS, type Place, type ProjectSummary } from "./api";
 import { Icon, type IconName } from "./Icon";
 import { barOf } from "./ProjectPage";
-import { applyTheme, inWindow, recall, remember, type Theme } from "./view";
+import { applyTheme, inWindow, recall, remember, SUBTITLE, type Theme } from "./view";
 
 const PLACES: [Place, string, IconName][] = [["", "All projects", "projects"], ["archive", "Archive", "archive"], ["trash", "Trash", "trash"]];
 const THEMES: [Theme, string, IconName][] = [["light", "Light", "light"], ["", "Same as the computer", "computer"], ["dark", "Dark", "dark"]];
@@ -43,7 +43,7 @@ export function Pane({ page, open, projects, job, quit }: Props) {
           <Icon name="pane" />
         </button>
       </div>
-      {!inWindow && <p className="quiet words">Cited introductions from your research papers</p>}
+      <p className="quiet words">{SUBTITLE}</p>
       <nav aria-label="Projects">
         {PLACES.map(([place, title, icon]) => link(`#/${place}`, title, icon, !open && page === place, projects.filter((one) => one.place === place).length))}
       </nav>

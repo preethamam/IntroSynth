@@ -3,6 +3,8 @@ import { ask, type Category, type PaperRow } from "./api";
 
 export const money = (cost: number) => (cost < 0.01 ? "< $0.01" : `$${cost.toFixed(2)}`);
 
+export const SUBTITLE = "Cited introductions from your research papers";
+
 /** The app runs in its own window, and not in a browser. */
 export const inWindow = document.documentElement.classList.contains("window");
 

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
+import { SUBTITLE } from "./view";
 
 interface Topic {
   id: string;
@@ -145,6 +146,10 @@ export function HelpPage({ topic }: { topic?: string }) {
 
   return (
     <main className="page help">
+      <header>
+        <strong>IntroSynth</strong>
+        <span className="quiet">{SUBTITLE}</span>
+      </header>
       <nav aria-label="Help topics">
         <h1>Help</h1>
         <input type="search" placeholder="Search in the help" aria-label="Search in the help" value={search} onChange={(event) => setSearch(event.target.value)} />
