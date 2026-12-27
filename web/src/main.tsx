@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
+import { startTips } from "./tips";
 import { inWindow, loadView, recall } from "./view";
 
 history.scrollRestoration = "manual";
@@ -13,4 +14,5 @@ document.addEventListener("contextmenu", (event) => {
   const editable = (event.target as Element).closest("input, textarea");
   if (inWindow && !editable && !window.getSelection()?.toString()) event.preventDefault();
 });
+startTips();
 createRoot(document.getElementById("root")!).render(<App />);

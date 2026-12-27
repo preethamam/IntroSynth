@@ -67,6 +67,8 @@ The pane on the left is always there. In an open project, it is a narrow strip:
 
 The button at the top makes the pane narrow.
 
+Rest the mouse on a button, a field, a citation or a column title to see what it does. With the keyboard, go there with the **Tab** key. **Esc** hides the tip.
+
 An open project looks like an editor:
 
 - **At the top:** the button that reads new papers, the project's name, and buttons to show only the PDF, both, or only the text.

@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 
 export type Category = "review" | "ready" | "failed" | "excluded";
 export const LISTS: Record<Category, string> = { review: "To review", ready: "Ready", failed: "Failed", excluded: "Left out" };
+export const LIST_HINTS: Record<Category, string> = {
+  review: "The app has a doubt about these papers. Compare them with their PDFs.",
+  ready: "The app has no doubts about these papers, or you accepted them. Drafts are written from them.",
+  failed: "No introduction was found in these papers. If the PDF has one, open the paper, press Edit and paste it in.",
+  excluded: "You left these papers out. They are not used for drafts.",
+};
 export type Place = "" | "archive" | "trash";
 export type Mode = "auto" | "best" | "faster";
 

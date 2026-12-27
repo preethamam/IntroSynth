@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { type Category, type Job, LISTS, type Mode, type PaperRow, type Project, type System } from "./api";
+import { type Category, type Job, LIST_HINTS, LISTS, type Mode, type PaperRow, type Project, type System } from "./api";
 import { recall, startRound, useKeptScroll } from "./view";
 
 const MODES: Record<Mode, string> = { auto: "Automatic", best: "Best accuracy", faster: "Faster" };
@@ -17,7 +17,7 @@ interface Props {
   mode: Mode;
   setMode: (mode: Mode) => void;
   cannotRead: boolean;
-  work: { label: string; disabled: boolean; start: () => void; stop: () => void };
+  work: { label: string; hint: string; disabled: boolean; start: () => void; stop: () => void };
   note: string;
 }
 
@@ -44,7 +44,7 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
             <div className="row">
               <label className="inline">
                 Reading mode
-                <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
+                <select value={mode} data-tip="Decides which tool reads the papers" aria-describedby="mode-hint" onChange={(event) => setMode(event.target.value as Mode)}>
                   {(["auto", "best", "faster"] as const).map((name) => (
                     <option key={name} value={name} disabled={name === "best" && system?.paddle === false}>
                       {MODES[name]}
@@ -53,12 +53,12 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
                   ))}
                 </select>
               </label>
-              <button className="main" disabled={work.disabled} onClick={work.start}>
+              <button className="main" disabled={work.disabled} onClick={work.start} data-tip={work.hint}>
                 {work.label}
               </button>
               <span>{project.waiting > 0 ? `${project.waiting} ${project.waiting === 1 ? "paper has" : "papers have"} not been read yet.` : project.unfinished ? "All papers have been read, but the references are not finished." : "All papers have been read."}</span>
             </div>
-            <p className="quiet">{HINTS[mode]}</p>
+            <p className="quiet" id="mode-hint">{HINTS[mode]}</p>
             {papers.length > 0 && mode !== project.mode && (
               <p className="notice warn">With another mode, papers that you have not reviewed or edited are read again.</p>
             )}
@@ -79,11 +79,12 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
         <>
           <nav className="tabs" aria-label="Lists">
             {(["all", ...Object.keys(LISTS)] as (Category | "all")[]).map((name) => (
-              <a key={name} href={`#/project/${id}/${name}`} aria-current={name === tab ? "page" : undefined}>
+              <a key={name} href={`#/project/${id}/${name}`} aria-current={name === tab ? "page" : undefined} data-tip={name === "all" ? "Every paper of this project" : LIST_HINTS[name]}>
                 {name === "all" ? "All papers" : LISTS[name]} <span className="count">{name === "all" ? papers.length : counts[name]}</span>
               </a>
             ))}
           </nav>
+          {rows.length > 0 && <p className="quiet">{tab === "all" ? "Click a paper to compare its introduction with the PDF." : LIST_HINTS[tab]}</p>}
           {rows.length === 0 ? (
             <p className="quiet">{tab === "review" ? "Nothing left to review." : "There are no papers here."}</p>
           ) : (
@@ -92,8 +93,8 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
                 <tr>
                   <th>Paper</th>
                   {tab === "all" && <th>List</th>}
-                  <th className="number">Words</th>
-                  <th className="number">References cited</th>
+                  <th className="number"><span data-tip="Length of the introduction">Words</span></th>
+                  <th className="number"><span data-tip="Different works that the introduction cites">References cited</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -119,13 +120,13 @@ function Row({ paper, list, href, unsaved, open }: { paper: PaperRow; list: bool
   return (
     <tr>
       <td>
-        <a href={href} title={paper.file} onClick={open}>{paper.title || paper.file}</a>
+        <a href={href} data-tip={`Open this paper\n${paper.file}`} onClick={open}>{paper.title || paper.file}</a>
         {paper.title && !sameName(paper) && <span className="quiet file">{paper.file}</span>}
         {paper.review === "" && paper.flags.map((flag, i) => <span key={i} className="flag">{flag.message}</span>)}
-        {paper.review === "accepted" && <span className="tag good">Checked by you</span>}
-        {paper.edited === 1 && <span className="tag">Edited</span>}
-        {paper.chosen === 1 && <span className="tag">References chosen by you</span>}
-        {unsaved && <span className="tag">Changes not saved yet</span>}
+        {paper.review === "accepted" && <span className="tag good" data-tip="You pressed “Looks right” for this paper">Checked by you</span>}
+        {paper.edited === 1 && <span className="tag" data-tip="You changed the text of this introduction">Edited</span>}
+        {paper.chosen === 1 && <span className="tag" data-tip="You decided which references a citation means">References chosen by you</span>}
+        {unsaved && <span className="tag" data-tip="Open the paper and press “Save changes”">Changes not saved yet</span>}
       </td>
       {list && <td className="nowrap">{LISTS[paper.category]}</td>}
       <td className="number">{paper.words}</td>
@@ -152,10 +153,10 @@ function Progress({ job, stop }: { job: Job; stop: () => void }) {
     <>
       <div className="row">
         <strong>{step}</strong>
-        <span className="quiet push">
+        <span className="quiet push" data-tip="Time since the start, in minutes and seconds">
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
         </span>
-        <button onClick={stop} disabled={job.stopping}>
+        <button onClick={stop} disabled={job.stopping} data-tip="Stop reading. Finished papers are kept, and you can continue later.">
           {job.stopping ? "Stopping…" : "Stop"}
         </button>
       </div>

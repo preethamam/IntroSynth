@@ -70,6 +70,7 @@ How it works: [REFERENCES.md](REFERENCES.md)
 - [x] Add a left pane with the projects, archive, trash and lists, a project table, and a light and dark look
 - [x] Make the project page an editor: papers and outline, PDF, introduction, with movable dividers
 - [x] Add a guide inside the app (Help button)
+- [x] Explain every button, field and column with a tooltip, and every page and field with a short grey text
 
 How to use it: [APP.md](APP.md)
 

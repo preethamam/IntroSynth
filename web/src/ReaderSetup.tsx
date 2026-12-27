@@ -27,7 +27,7 @@ export function ReaderSetup({ repair = false }: { repair?: boolean }) {
   if (!active && !error && !failed && (system.docling || system.paddle)) {
     return repair ? (
       <div className="row">
-        <button onClick={() => window.confirm("Download and install the reading tools again? This takes several minutes. Your projects stay as they are.") && send("reader?again=true")}>Repair</button>
+        <button data-tip="Download and install the reading tools again" onClick={() => window.confirm("Download and install the reading tools again? This takes several minutes. Your projects stay as they are.") && send("reader?again=true")}>Repair</button>
         <span className="quiet">Only if papers can't be read: installs the reading tools again.</span>
         {problem && <span className="error" role="alert">{problem}</span>}
       </div>
@@ -55,10 +55,10 @@ export function ReaderSetup({ repair = false }: { repair?: boolean }) {
             <span role="status">
               {Math.floor(seconds / 60)} min {seconds % 60} s, {gigabytes.toFixed(1)} GB so far
             </span>
-            <button onClick={() => send("reader/stop")}>Stop</button>
+            <button onClick={() => send("reader/stop")} data-tip="Stop the installation. It can continue later where it stopped.">Stop</button>
           </>
         ) : (
-          <button className="main" onClick={() => send("reader")}>
+          <button className="main" onClick={() => send("reader")} data-tip="Continue the installation where it stopped">
             Try again
           </button>
         )}

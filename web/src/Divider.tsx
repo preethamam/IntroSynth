@@ -28,6 +28,7 @@ export function Divider({ label, value, least, most, step, from, change }: Props
       aria-valuemin={least}
       aria-valuemax={most}
       tabIndex={0}
+      data-tip="Drag to change the width, or use the arrow keys"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         drag(true);

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ask, type Category, type Citation, type Job, LISTS, type Paper, type Project, useData } from "./api";
 import { Divider } from "./Divider";
 import { Icon } from "./Icon";
-import { AllReferences, CitationDetails, IntroText } from "./IntroText";
+import { AllReferences, CitationDetails, IntroText, tipFor } from "./IntroText";
 import { type Place, placeInBox, placeInText, showInBox, showInText } from "./place";
 import { recall, remember, startRound } from "./view";
 import type { Layout } from "./Workspace";
@@ -155,7 +155,7 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
     <main className={`review ${layout}`}>
       {paper && paper.review !== "accepted" && paper.flags.length > 0 && (
         <div className="doubts">
-          {paper.flags.map((flag, i) => <span key={i} className="flag">{flag.message} {flag.code === "unclear" && draft === null && <button className="link" onClick={() => show(unclear[(unclear.indexOf(chosen!) + 1) % unclear.length])}>Show</button>}</span>)}
+          {paper.flags.map((flag, i) => <span key={i} className="flag">{flag.message} {flag.code === "unclear" && draft === null && <button className="link" data-tip="Go to the next citation to check" onClick={() => show(unclear[(unclear.indexOf(chosen!) + 1) % unclear.length])}>Show</button>}</span>)}
         </div>
       )}
       <div className="sides" style={{ "--split": `${split}%` } as React.CSSProperties}>
@@ -167,47 +167,47 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
             {outline && draft === null && createPortal(<Outline paper={paper} jump={jump} />, outline)}
             <div className="row tools">
               <div className="switch" role="group" aria-label="What to show">
-                <button className="plain" aria-pressed={!listing && draft === null} disabled={draft !== null} onClick={() => openList(false)}>
+                <button className="plain" aria-pressed={!listing && draft === null} disabled={draft !== null} data-tip={draft !== null ? "Save or cancel your changes first" : "Show the text of the introduction"} onClick={() => openList(false)}>
                   Introduction
                 </button>
-                <button className="plain" aria-pressed={listing} disabled={draft !== null} onClick={() => { setChosen(null); openList(true); }}>
+                <button className="plain" aria-pressed={listing} disabled={draft !== null} data-tip={draft !== null ? "Save or cancel your changes first" : "Show every reference that the introduction cites"} onClick={() => { setChosen(null); openList(true); }}>
                   References cited <span className="count">{paper.references.filter((entry) => entry.cited).length}</span>
                 </button>
               </div>
               <span className="row push steps-in-list">
-                <NextLink label="Previous" icon="left" href={before && `${list}/${before.id}`} />
-                <span className="quiet">
+                <NextLink label="Previous paper" icon="left" href={before && `${list}/${before.id}`} />
+                <span className="quiet" data-tip={`Place of this paper in the list “${LISTS[tab]}”`}>
                   {here + 1} of {papers.length}
                 </span>
-                <NextLink label="Next" icon="right" href={after && `${list}/${after.id}`} />
+                <NextLink label="Next paper" icon="right" href={after && `${list}/${after.id}`} />
               </span>
             </div>
             <div className="row tools">
               {draft !== null ? (
                 <>
-                  <button className="main" onClick={async () => (await change({ text: draft })) && endEdit()}>
+                  <button className="main" data-tip="Keep your version of the text. The citations are linked again." onClick={async () => (await change({ text: draft })) && endEdit()}>
                     Save changes
                   </button>
-                  <button onClick={endEdit}>Cancel</button>
-                  <span className="quiet">Leave an empty line between paragraphs.</span>
+                  <button onClick={endEdit} data-tip="Close without saving. Your changes are lost.">Cancel</button>
+                  <span className="quiet" id="edit-hint">Leave an empty line between paragraphs.</span>
                 </>
               ) : (
                 <>
                   {paper.review === "accepted" ? (
-                    <button onClick={() => decide("")}>Undo “Looks right”</button>
+                    <button onClick={() => decide("")} data-tip="Take your approval back">Undo “Looks right”</button>
                   ) : (
-                    <button className="main" onClick={() => decide("accepted")} disabled={!paper.text}>
+                    <button className="main" onClick={() => decide("accepted")} disabled={!paper.text} data-tip={paper.text ? "Accept this introduction and open the next paper" : "There is no text to accept. Use Edit to paste it in."}>
                       Looks right
                     </button>
                   )}
-                  <button onClick={() => edit(paper.text)}>Edit</button>
+                  <button onClick={() => edit(paper.text)} data-tip="Correct the text of the introduction">Edit</button>
                   {paper.review === "excluded" ? (
-                    <button onClick={() => decide("")}>Use this paper again</button>
+                    <button onClick={() => decide("")} data-tip="Take the paper out of the list “Left out”">Use this paper again</button>
                   ) : (
-                    <button onClick={() => decide("excluded")}>Leave out</button>
+                    <button onClick={() => decide("excluded")} data-tip="Don't use this paper for drafts. You can bring it back later.">Leave out</button>
                   )}
                   {paper.edited && (
-                    <button onClick={() => window.confirm("Replace your version with the text that the app extracted?") && change({ original: true })}>Undo my edits</button>
+                    <button data-tip="Go back to the text that the app extracted" onClick={() => window.confirm("Replace your version with the text that the app extracted?") && change({ original: true })}>Undo my edits</button>
                   )}
                   {paper.category !== tab && <span className="tag good">Now in {LISTS[paper.category]}</span>}
                   {job.active && job.project === projectId && <span className="quiet">Still being processed</span>}
@@ -224,14 +224,17 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
               {paper.review === "accepted" && <span className="tag good">Checked by you</span>}
               {paper.review === "excluded" && <span className="tag">Left out</span>}
               {paper.edited && <span className="tag">Edited</span>}
+              {draft === null && paper.text && (
+                <p className="quiet about">{listing ? "All references that this introduction cites. Click a citation to see it in the text." : "Compare this text with the PDF. Click a citation to see its reference; amber ones need your check."}</p>
+              )}
               {draft !== null ? (
-                <textarea ref={box} aria-label="Introduction" value={draft} onScroll={keepBox} onSelect={keepBox} onChange={(event) => { setDraft(event.target.value); remember(`draft:${name}`, event.target.value === paper.text ? undefined : event.target.value); }} />
+                <textarea ref={box} aria-label="Introduction" aria-describedby="edit-hint" value={draft} onScroll={keepBox} onSelect={keepBox} onChange={(event) => { setDraft(event.target.value); remember(`draft:${name}`, event.target.value === paper.text ? undefined : event.target.value); }} />
               ) : listing ? (
                 <AllReferences paper={paper} show={show} />
               ) : (
                 <article ref={text}>
                   {paper.sentences.length > 0 ? (
-                    <IntroText sentences={paper.sentences} chosen={chosen} choose={(citation) => setChosen(citation === chosen ? null : citation)} />
+                    <IntroText sentences={paper.sentences} tip={(citation) => tipFor(citation, paper)} chosen={chosen} choose={(citation) => setChosen(citation === chosen ? null : citation)} />
                   ) : (
                     paper.text.split(/\n{2,}/).map((text, i) => <p key={i}>{text}</p>)
                   )}
@@ -240,7 +243,7 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
               )}
               {draft === null && !listing && paper.removed.length > 0 && (
                 <details className="removed">
-                  <summary>Removed from the text ({paper.removed.length})</summary>
+                  <summary data-tip="Captions, page headers and similar lines that the app took out">Removed from the text ({paper.removed.length})</summary>
                   <ul>
                     {paper.removed.map(([reason, line], i) => (
                       <li key={i}>
@@ -273,7 +276,7 @@ function Outline({ paper, jump }: { paper: Paper; jump: (paragraph: number) => v
   return (
     <>
       <h2>
-        <button className="plain" aria-expanded={open} onClick={() => { setOpen(!open); remember("outline", !open); }}>
+        <button className="plain" aria-expanded={open} data-tip={"The start of each paragraph. Click one to go there.\nClick here to fold or open the list."} onClick={() => { setOpen(!open); remember("outline", !open); }}>
           <Icon name={open ? "down" : "right"} />
           Outline <span className="count">{parts.size}</span>
         </button>
@@ -281,7 +284,7 @@ function Outline({ paper, jump }: { paper: Paper; jump: (paragraph: number) => v
       {open && (
         <div className="lists">
           {[...parts.values()].map(({ words, unclear }, i) => (
-            <button key={i} className="plain paper" onClick={() => jump(i)} title={unclear ? "This paragraph has a citation to check" : undefined}>
+            <button key={i} className="plain paper" onClick={() => jump(i)} data-tip={`${words}…${unclear ? "\nThis paragraph has a citation to check." : ""}`}>
               <span className="name">{words}</span>
               {unclear && <span className="unsaved" aria-label="A citation to check">●</span>}
             </button>
@@ -294,11 +297,11 @@ function Outline({ paper, jump }: { paper: Paper; jump: (paragraph: number) => v
 
 function NextLink({ label, icon, href }: { label: string; icon: "left" | "right"; href?: string }) {
   return href ? (
-    <a className="button plain" href={href} title={label} aria-label={label}>
+    <a className="button plain" href={href} data-tip={label} aria-label={label}>
       <Icon name={icon} />
     </a>
   ) : (
-    <button className="plain" disabled aria-label={label}>
+    <button className="plain" disabled aria-label={label} data-tip={label === "Next paper" ? "This is the last paper of the list" : "This is the first paper of the list"}>
       <Icon name={icon} />
     </button>
   );

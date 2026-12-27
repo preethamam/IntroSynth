@@ -11,7 +11,7 @@ import { Review } from "./Review";
 import { recall, remember } from "./view";
 
 export type Layout = "both" | "text" | "pdf";
-const LAYOUTS: [Layout, string, IconName][] = [["pdf", "Only the PDF", "pdf"], ["both", "PDF and text", "both"], ["text", "Only the text", "text"]];
+const LAYOUTS: [Layout, string, IconName][] = [["pdf", "Show only the PDF", "pdf"], ["both", "Show the PDF and the text", "both"], ["text", "Show only the text", "text"]];
 
 interface Props {
   id: string;
@@ -83,7 +83,15 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
     }
     await refreshJob();
   };
+  const why = job.active
+    ? mine ? "The papers are being read now." : "Another project is being processed. Wait until it is finished."
+    : !project.folder_found ? "The folder with the PDFs was not found."
+    : installing ? "The app is still installing its reading tools."
+    : cannotRead ? "The reading tools are not installed. See the Projects page."
+    : "";
+  const papersToRead = project.waiting > 0 ? `\nPapers not read yet: ${project.waiting}` : "";
   const work = {
+    hint: why || (project.unfinished ? "Do the rest: papers and references that are not finished" : project.papers.length ? "Read papers that are new in the folder" : "Read the introductions of all papers in the folder") + papersToRead,
     label: project.unfinished ? "Continue" : project.papers.length ? "Update" : "Start",
     disabled: Boolean(job.active) || !project.folder_found || !system || cannotRead,
     start: () => send(`projects/${id}/run`, { mode }),
@@ -101,32 +109,32 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
       <header className="toolbar">
         <div className="row">
           {!panel && (
-            <button className="plain" onClick={() => show(true)} title="Show the list of papers" aria-label="Show the list of papers">
+            <button className="plain" onClick={() => show(true)} data-tip="Show the list of papers" aria-label="Show the list of papers">
               <Icon name="pane" />
             </button>
           )}
           {paper !== undefined &&
             (active ? (
               <>
-                <span className="doing" title={job.message}>
+                <span className="doing" data-tip={job.message}>
                   <span className="quiet">
                     {job.stopping ? "Stopping…" : step.replace(/:.*/, "")}
                     {total > 0 && `, ${done} of ${total}`}
                   </span>
                   <progress max={total || undefined} value={total ? done : undefined} aria-label="Progress" />
                 </span>
-                <button onClick={work.stop} disabled={job.stopping}>
+                <button onClick={work.stop} disabled={job.stopping} data-tip="Stop reading. Finished papers are kept, and you can continue later.">
                   Stop
                 </button>
               </>
             ) : (
-              <button className={project.waiting > 0 || project.unfinished ? "main" : undefined} onClick={work.start} disabled={work.disabled} title={project.waiting > 0 ? `Papers not read yet: ${project.waiting}` : "Read papers that are new in the folder"}>
+              <button className={project.waiting > 0 || project.unfinished ? "main" : undefined} onClick={work.start} disabled={work.disabled} data-tip={work.hint}>
                 {work.label}
               </button>
             ))}
         </div>
         <div className="row name">
-          <h1 title={project.folder}>{project.name}</h1>
+          <h1 data-tip={`${project.name}\n${project.folder}`}>{project.name}</h1>
           <ProjectMenu
             project={project}
             done={(problem, gone) => {
@@ -141,7 +149,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
           {item !== undefined && (
             <div className="switch" role="group" aria-label="Layout">
               {LAYOUTS.map(([name, title, icon]) => (
-                <button key={name} className="plain" title={title} aria-label={title} aria-pressed={layout === name} onClick={() => { setLayout(name); remember("layout", name); }}>
+                <button key={name} className="plain" data-tip={title} aria-label={title} aria-pressed={layout === name} onClick={() => { setLayout(name); remember("layout", name); }}>
                   <Icon name={icon} />
                 </button>
               ))}

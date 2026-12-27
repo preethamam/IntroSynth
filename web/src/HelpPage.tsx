@@ -3,6 +3,7 @@ import { SUBTITLE } from "./view";
 
 interface Topic {
   id: string;
+  hint: string; // one line under the title, and the tooltip in the list of topics
   title: string;
   text: (string | string[])[]; // paragraphs and lists; **bold** for the words on the buttons
   go?: [string, string]; // a button to the page that the topic is about
@@ -12,15 +13,18 @@ interface Topic {
 const TOPICS: Topic[] = [
   {
     id: "start",
+    hint: "What the app does, in five steps",
     title: "Get started",
     text: [
       "IntroSynth reads the introductions of your research papers, links every citation to its reference, and writes drafts of your own introduction from them. Reading runs on your own computer.",
       ["On the first start, the app installs its reading tools by itself. This takes about 15 minutes, or longer with a slow internet connection.", "**Make a project** from a folder of PDFs. You can do this while the tools are being installed.", "Press **Start** and let the app read the papers.", "**Review** the papers that the app has doubts about.", "Press **New drafts** to let a model write introductions from your papers."],
+      "Rest the mouse on a button, a field or a column title to see what it does. With the keyboard, go there with the Tab key.",
       "Press **Next** below to go through the guide, or choose a topic.",
     ],
   },
   {
     id: "project",
+    hint: "Turn a folder of PDFs into a project",
     title: "Make a project",
     text: [
       "A project is one folder of PDFs on the same topic.",
@@ -31,6 +35,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "read",
+    hint: "Start, stop and continue, and the reading modes",
     title: "Read the papers",
     text: [
       "Open the project and press **Start**. In a project that you have used before, the button is at the top left and is called **Update** or **Continue**. The app works in three steps: it reads the introductions, links the citations, and looks up the reference details online.",
@@ -41,6 +46,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "lists",
+    hint: "Where everything is in an open project",
     title: "The project page",
     text: [
       "A project looks like an editor: your papers are on the left, the PDF is in the middle and the introduction on the right. It opens with the paper that you had open last.",
@@ -52,6 +58,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "review",
+    hint: "Compare an introduction with its PDF",
     title: "Review a paper",
     text: [
       "Compare the introduction with the PDF, then use the buttons above the text:",
@@ -62,6 +69,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "citations",
+    hint: "Make sure that every citation has the right reference",
     title: "Check the citations",
     text: [
       "Click a citation in the text to see the works that it cites. **Change** lets you pick others.",
@@ -72,6 +80,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "drafts",
+    hint: "Let a model write introductions from your papers",
     title: "Write drafts",
     text: [
       "A model on the internet writes the drafts, and you pay the company OpenRouter for it. You need an OpenRouter key, which you enter once on the **Settings** page.",
@@ -81,6 +90,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "check-draft",
+    hint: "Compare a draft with its sources",
     title: "Check a draft",
     text: [
       "Models make mistakes, so check a draft before you use it.",
@@ -90,6 +100,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "organise",
+    hint: "Sort, rename, archive and delete projects",
     title: "Organise your projects",
     text: [
       "**All projects** shows your projects in a table. Click **Title**, **Papers** or **Last modified** to sort it.",
@@ -102,6 +113,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "settings",
+    hint: "What each setting does, and light or dark colours",
     title: "Settings and look",
     text: [
       "On the **Settings** page:",
@@ -112,6 +124,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "problems",
+    hint: "What to do when something goes wrong",
     title: "Solve a problem",
     text: [
       ["**The installation was stopped or failed:** check your internet connection and that 17 GB of disk space are free. Then press **Try again** on the All projects page. It continues where it stopped.", "**Papers can't be read any more:** press **Repair** on the Settings page. Your projects stay as they are.", "**The folder was not found:** move the folder with the PDFs back to its old place, or give it its old name.", "**Reference details could not be looked up:** check your internet connection, then press **Continue**.", "**You closed the app by accident:** start it again. It opens where you were, also with changes that you had not saved yet."],
@@ -120,6 +133,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "privacy",
+    hint: "What stays on your computer and what is sent",
     title: "Your data",
     text: [
       "Your projects and settings are kept on this computer. Your PDFs are never uploaded.",
@@ -134,7 +148,7 @@ export function HelpPage({ topic }: { topic?: string }) {
   const words = search.toLowerCase().split(/\s+/);
   const found = TOPICS.filter(({ title, text }) => words.every((word) => `${title} ${text.flat().join(" ")}`.replaceAll("**", "").toLowerCase().includes(word)));
   const at = Math.max(0, TOPICS.findIndex(({ id }) => id === topic));
-  const { id, title, text, go } = TOPICS[at];
+  const { id, title, hint, text, go } = TOPICS[at];
   const [before, after] = [TOPICS[at - 1], TOPICS[at + 1]];
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
@@ -152,9 +166,9 @@ export function HelpPage({ topic }: { topic?: string }) {
       </header>
       <nav aria-label="Help topics">
         <h1>Help</h1>
-        <input type="search" placeholder="Search in the help" aria-label="Search in the help" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input type="search" placeholder="Search in the help" aria-label="Search in the help" data-tip="Show only topics with these words" value={search} onChange={(event) => setSearch(event.target.value)} />
         {found.map((one) => (
-          <a key={one.id} href={`#/help/${one.id}`} aria-current={one.id === id ? "page" : undefined}>
+          <a key={one.id} href={`#/help/${one.id}`} aria-current={one.id === id ? "page" : undefined} data-tip={one.hint}>
             {one.title}
           </a>
         ))}
@@ -162,11 +176,12 @@ export function HelpPage({ topic }: { topic?: string }) {
       </nav>
       <section className="panel">
         <h2 ref={heading} tabIndex={-1}>{title}</h2>
+        <p className="quiet">{hint}</p>
         {text.map((part, i) => (typeof part === "string" ? <p key={i}><Words text={part} /></p> : <ul key={i}>{part.map((line, k) => <li key={k}><Words text={line} /></li>)}</ul>))}
-        {go && <p><a className="button" href={go[0]}>{go[1]}</a></p>}
+        {go && <p><a className="button" href={go[0]} data-tip="Leave the guide and open this page">{go[1]}</a></p>}
         <div className="row steps">
-          {before && <a className="button" href={`#/help/${before.id}`}>← {before.title}</a>}
-          {after && <a className="button push" href={`#/help/${after.id}`}>Next: {after.title} →</a>}
+          {before && <a className="button" href={`#/help/${before.id}`} data-tip={before.hint}>← {before.title}</a>}
+          {after && <a className="button push" href={`#/help/${after.id}`} data-tip={after.hint}>Next: {after.title} →</a>}
         </div>
       </section>
     </main>

@@ -31,22 +31,23 @@ export function KeySettings() {
       {state.saved ? (
         <div className="row">
           <span>Your key is saved. It ends in {state.ending}.</span>
-          <button type="button" onClick={() => window.confirm("Remove the key from this computer?") && send("DELETE")} disabled={busy}>
+          <button type="button" data-tip="Delete the key from this computer. You can't write drafts without one." onClick={() => window.confirm("Remove the key from this computer?") && send("DELETE")} disabled={busy}>
             Remove
           </button>
+          <p className="quiet below">Used only to write drafts, which you pay directly to OpenRouter. The key is in the password store of your computer.</p>
         </div>
       ) : (
         <>
           <label>
             OpenRouter key
             <span className="row">
-              <input className="grow" type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} placeholder="sk-or-…" required maxLength={300} />
-              <button className="main" disabled={busy}>{busy ? "Checking…" : "Save key"}</button>
+              <input className="grow" type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} placeholder="sk-or-…" data-tip="Paste the key that you made at OpenRouter" aria-describedby="key-hint" required maxLength={300} />
+              <button className="main" disabled={busy} data-tip="Check the key and save it">{busy ? "Checking…" : "Save key"}</button>
             </span>
           </label>
-          <p className="quiet">
+          <p className="quiet" id="key-hint">
             Needed only to write drafts. OpenRouter gives access to many models with one account, and you pay it directly. Make a key at{" "}
-            <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>, and give it a spending limit there. The app keeps it in the password store of your computer.
+            <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" data-tip="Open this page in your browser">openrouter.ai/keys</a>, and give it a spending limit there. The app keeps it in the password store of your computer.
           </p>
         </>
       )}

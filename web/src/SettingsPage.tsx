@@ -39,25 +39,28 @@ export function SettingsPage() {
   return (
     <main className="page">
       <h1>Settings</h1>
+      <p className="quiet">These settings apply to all projects.</p>
       <form className="panel" onSubmit={save}>
         <label>
           Email for Crossref (optional)
-          <input type="email" value={form.contact_email} onChange={(event) => change({ contact_email: event.target.value })} placeholder="you@example.org" />
+          <input type="email" value={form.contact_email} onChange={(event) => change({ contact_email: event.target.value })} placeholder="you@example.org" data-tip="Your email address, only for Crossref" aria-describedby="email-hint" />
         </label>
-        <p className="quiet">
+        <p className="quiet" id="email-hint">
           Crossref is the free service that supplies the reference details. It answers faster if it knows whom to contact about problems. If you enter an address, it is sent to Crossref with every
           lookup, and to no one else.
         </p>
         <label>
           Processor use: {form.cpu_percent}%
-          <input type="range" min={10} max={100} step={10} value={form.cpu_percent} onChange={(event) => change({ cpu_percent: Number(event.target.value) })} />
+          <input type="range" min={10} max={100} step={10} value={form.cpu_percent} data-tip="Drag to choose how much of the processor the app may use" aria-describedby="cpu-hint" onChange={(event) => change({ cpu_percent: Number(event.target.value) })} />
         </label>
+        <p className="quiet" id="cpu-hint">How much of your processor the app may use while it reads papers. Lower it if the computer becomes slow.</p>
         <fieldset>
           <legend>Graphics cards</legend>
-          {system.gpus.length === 0 && <p className="quiet">No NVIDIA graphics card was found, so the processor does the work.</p>}
+          {system.gpus.length > 0 && <p className="quiet below">Ticked cards help to read the papers. Untick a card that you need for other programs.</p>}
+          {system.gpus.length === 0 && <p className="quiet below">No NVIDIA graphics card was found, so the processor does the work.</p>}
           {system.gpus.map((gpu) => (
             <label key={gpu.number} className="check">
-              <input type="checkbox" checked={form.gpus === "" || chosen.includes(gpu.number)} onChange={() => toggle(gpu.number)} />
+              <input type="checkbox" checked={form.gpus === "" || chosen.includes(gpu.number)} data-tip="Tick if the app may use this graphics card" onChange={() => toggle(gpu.number)} />
               {gpu.name} (number {gpu.number})
               {(form.gpus === "" || chosen.includes(gpu.number)) && !system.usable_gpus.includes(gpu.number) && system.preferences.gpus === form.gpus && (
                 <span className="flag">Not enough free memory now</span>
@@ -67,16 +70,18 @@ export function SettingsPage() {
         </fieldset>
         <label>
           Highest cost of one run of drafts, in dollars
-          <input type="number" min={0.1} max={100} step={0.1} value={Number.isNaN(form.draft_limit) ? "" : form.draft_limit} onChange={(event) => change({ draft_limit: event.target.valueAsNumber })} required />
+          <input type="number" min={0.1} max={100} step={0.1} value={Number.isNaN(form.draft_limit) ? "" : form.draft_limit} onChange={(event) => change({ draft_limit: event.target.valueAsNumber })} required data-tip="The most that one run may cost, by the app's estimate" aria-describedby="limit-hint" />
         </label>
+        <p className="quiet" id="limit-hint">The app does not start a run whose estimated cost is higher. A run is all drafts that you start together.</p>
         <div className="row">
-          <button className="main">Save</button>
+          <button className="main" data-tip="Save the settings above">Save</button>
           {note && <span className={failed ? "error" : ""} role="status">{note}</span>}
         </div>
       </form>
       <h2>Online models</h2>
       <KeySettings />
       <h2>Reading tools</h2>
+      <p className="quiet">These programs read your PDFs on this computer. The app installs them by itself.</p>
       <ReaderSetup repair />
       <ul>
         <li>PaddleOCR-VL (more accurate): {system.paddle ? "ready" : "not installed"}</li>

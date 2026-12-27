@@ -5,6 +5,8 @@ import { forgetProject } from "./view";
 
 export const MOVED: Record<Place, string> = { "": "Move back to projects", archive: "Archive", trash: "Move to trash" };
 
+const HINTS: Record<Place, string> = { "": "Show the project under “All projects” again", archive: "Put the project away. You can move it back.", trash: "You can move it back until you delete it forever" };
+
 /** The places where a project can go from here */
 export function targets(place: Place): Place[] {
   return place === "" ? ["archive", "trash"] : place === "archive" ? ["", "trash"] : [""];
@@ -61,7 +63,7 @@ export function ProjectMenu({ project, at, close, done }: Props) {
         <button
           className="plain more"
           aria-label={`Actions for ${project.name}`}
-          title="More actions"
+          data-tip="Rename, open the folder, archive or move to trash"
           aria-haspopup="menu"
           onClick={(event) => {
             const button = event.currentTarget.getBoundingClientRect();
@@ -92,20 +94,20 @@ export function ProjectMenu({ project, at, close, done }: Props) {
             items[(items.indexOf(document.activeElement as HTMLButtonElement) + step + items.length) % items.length].focus();
           }}
         >
-          <button role="menuitem" onClick={() => { setRenaming(true); setPlace(undefined); }}>
+          <button role="menuitem" data-tip="Change the name in the app. The folder keeps its name." onClick={() => { setRenaming(true); setPlace(undefined); }}>
             Rename
           </button>
-          <button role="menuitem" onClick={() => run(one(`projects/${project.id}/open-folder`), false)}>
+          <button role="menuitem" data-tip={project.folder} onClick={() => run(one(`projects/${project.id}/open-folder`), false)}>
             Open the folder with the PDFs
           </button>
           <hr />
           {targets(project.place).map((name) => (
-            <button key={name} role="menuitem" onClick={() => run(() => moveAll([project], name), true)}>
+            <button key={name} role="menuitem" data-tip={HINTS[name]} onClick={() => run(() => moveAll([project], name), true)}>
               {MOVED[name]}
             </button>
           ))}
           {project.place === "trash" && (
-            <button role="menuitem" className="danger" onClick={() => run(() => deleteAll([project]), true)}>
+            <button role="menuitem" className="danger" data-tip="Delete the project with your reviews, edits and drafts. Your PDFs stay." onClick={() => run(() => deleteAll([project]), true)}>
               Delete forever
             </button>
           )}
@@ -136,11 +138,12 @@ function Rename({ project, close }: { project: ProjectSummary; close: (problem: 
       <form onSubmit={save}>
         <label>
           Project name
-          <input autoFocus value={name} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} maxLength={100} required pattern=".*\S.*" />
+          <input autoFocus data-tip="The name in your list of projects" aria-describedby="rename-hint" value={name} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} maxLength={100} required pattern=".*\S.*" />
         </label>
+        <p className="quiet" id="rename-hint">Only the name in the app changes. The folder with the PDFs keeps its name.</p>
         <div className="row">
-          <button className="main">Rename</button>
-          <button type="button" onClick={() => close(null)}>
+          <button className="main" data-tip="Save the new name">Rename</button>
+          <button type="button" onClick={() => close(null)} data-tip="Keep the old name">
             Cancel
           </button>
         </div>

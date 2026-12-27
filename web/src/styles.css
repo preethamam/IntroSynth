@@ -74,7 +74,9 @@ button.plain:hover:not(:disabled) { border-color: transparent; }
 .menu button:is(:hover, :focus-visible) { background: var(--tint); outline: 0; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 0.3rem 0; }
 button.danger { color: var(--bad); }
-dialog { width: min(28rem, 90vw); padding: 1.25rem; background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 10px; }
+/* tips.ts draws the tooltips */
+.tip { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(22rem, 90vw); padding: 0.35rem 0.65rem; border: 0; border-radius: 6px; background: light-dark(#263038, #e4e8eb); color: light-dark(#fff, #14191d); font-size: 0.875rem; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 3px 12px rgb(0 0 0 / 0.25); }
+dialog { width: min(28rem, 90vw); text-align: left; white-space: normal; padding: 1.25rem; background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 10px; }
 dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 .title { flex-wrap: nowrap; }
 .title h1 { overflow-wrap: anywhere; }
@@ -120,6 +122,10 @@ label.check { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.
 fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 legend { font-weight: 500; padding: 0; margin-bottom: 0.4rem; }
 form p.quiet { margin-top: -0.6rem; }
+form p.quiet.below { margin-top: 0; }
+form .row > .below { flex-basis: 100%; margin-bottom: 0; }
+.quiet.about { margin: 0.4rem 0 0; }
+.papers .none { margin: 0; padding: 0.2rem 0.5rem 0.4rem 1.6rem; }
 
 .notice { padding: 0.6rem 0.9rem; border-radius: 6px; margin: 0.75rem 0; }
 .notice.warn { background: var(--warn-back); color: var(--warn); }

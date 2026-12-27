@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { type Category, type DraftList, LISTS, type PaperRow, type Project } from "./api";
+import { type Category, type DraftList, LIST_HINTS, LISTS, type PaperRow, type Project } from "./api";
 import { Icon } from "./Icon";
 import { recall, remember, startRound } from "./view";
 
@@ -36,30 +36,30 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
   return (
     <aside className="papers" aria-label="Papers">
       <div className="head">
-        <a className="overview" href={`#/project/${id}/all`} aria-current={!paper && tab === "all" ? "page" : undefined}>
+        <a className="overview" href={`#/project/${id}/all`} aria-current={!paper && tab === "all" ? "page" : undefined} data-tip="Read the papers, and see them all in a table">
           Overview
         </a>
-        <button className="plain" onClick={hide} title="Hide the list of papers" aria-label="Hide the list of papers">
+        <button className="plain" onClick={hide} data-tip="Hide the list of papers" aria-label="Hide the list of papers">
           <Icon name="close" />
         </button>
       </div>
-      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" && !draft ? "page" : undefined}>
+      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" && !draft ? "page" : undefined} data-tip="Let a model write introductions from your papers. You see the cost before you start.">
         New drafts
       </a>
-      <input type="search" placeholder="Search titles" aria-label="Search titles" value={search} onChange={(event) => { setSearch(event.target.value); remember(`search:${id}`, event.target.value || undefined); }} />
+      <input type="search" placeholder="Search titles" aria-label="Search titles" data-tip="Show only papers with these words in the title or file name" value={search} onChange={(event) => { setSearch(event.target.value); remember(`search:${id}`, event.target.value || undefined); }} />
       <div className="lists" ref={list}>
         {drafts && drafts.drafts.length > 0 && (
           <section>
             <h2>
-              <button className="plain" aria-expanded={!closed.includes("drafts")} onClick={() => toggle("drafts")}>
+              <button className="plain" aria-expanded={!closed.includes("drafts")} onClick={() => toggle("drafts")} data-tip="Introductions that a model wrote from your papers. Click to fold or open the list.">
                 <Icon name={closed.includes("drafts") ? "right" : "down"} />
                 <Icon name="text" />
                 Drafts <span className="count">{drafts.drafts.length}</span>
               </button>
             </h2>
             {!closed.includes("drafts") &&
-              drafts.drafts.map(({ id: number, model_name, state, words }) => (
-                <a key={number} className="paper" href={`#/project/${id}/drafts/${number}`} aria-current={number === draft ? "page" : undefined}>
+              drafts.drafts.map(({ id: number, model_name, created, state, words }) => (
+                <a key={number} className="paper" href={`#/project/${id}/drafts/${number}`} aria-current={number === draft ? "page" : undefined} data-tip={`${model_name}\n${new Date(created * 1000).toLocaleString()}${state === "done" ? `, ${words.toLocaleString()} words` : ""}`}>
                   <span className="name">
                     Draft {number}, {model_name.replace(/^.*?: /, "")}
                     {state !== "done" && <span className="state">{state === "writing" ? (words ? `Writing… ${words.toLocaleString()} words` : "Reading…") : state === "stopped" ? "Stopped" : "Failed"}</span>}
@@ -74,12 +74,13 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
           return (
             <section key={name}>
               <h2>
-                <button className="plain" aria-expanded={open} onClick={() => toggle(name)}>
+                <button className="plain" aria-expanded={open} onClick={() => toggle(name)} data-tip={`${LIST_HINTS[name]}\nClick to fold or open the list.`}>
                   <Icon name={open ? "down" : "right"} />
                   <Icon name={name} />
                   {LISTS[name]} <span className="count">{search ? `${rows.length} of ${counts[name]}` : counts[name]}</span>
                 </button>
               </h2>
+              {open && !search && rows.length === 0 && <p className="quiet none">No papers</p>}
               {open && rows.map((row) => <PaperLink key={row.id} row={row} href={`#/project/${id}/${name}/${row.id}`} current={row.id === paper} unsaved={recall(`draft:${id}/${row.id}`) !== undefined} start={() => startRound(id, name, papers)} />)}
             </section>
           );
@@ -94,7 +95,7 @@ function PaperLink({ row, href, current, unsaved, start }: { row: PaperRow; href
   const doubts = row.review === "" ? row.flags.map((flag) => flag.message) : [];
   const facts = [...doubts, row.review === "accepted" && "Checked by you", row.edited === 1 && "Edited", unsaved && "Changes not saved yet"].filter(Boolean);
   return (
-    <a className="paper" href={href} title={[row.title || row.file, ...facts].join("\n")} aria-current={current ? "page" : undefined} onClick={start}>
+    <a className="paper" href={href} data-tip={[row.title || row.file, ...facts].join("\n")} aria-current={current ? "page" : undefined} onClick={start}>
       <span className="name">{row.title || row.file}</span>
       {unsaved && <span className="unsaved" aria-label="Changes not saved yet">●</span>}
       {row.review === "accepted" && <Icon name="check" />}

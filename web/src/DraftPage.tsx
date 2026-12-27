@@ -115,11 +115,18 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
     remember("models:shown", next);
   };
   const drafts = options.drafts === 1 ? "1 draft" : `${options.drafts} drafts`;
-  const heading = (by: Sort["by"], title: string, number = false) => (
+  const obstacle = !key?.saved
+    ? "Add an OpenRouter key in the settings first"
+    : list?.busy ? "Drafts are being written. Wait until they are finished."
+    : model && !model.fits ? "This is too much text for this model"
+    : model && estimate && model.cost > estimate.limit ? "This costs more than your limit"
+    : "";
+  const heading = (by: Sort["by"], title: string, hint: string, number = false) => (
     <th className={number ? "number" : undefined} aria-sort={sort.by !== by ? undefined : sort.down ? "descending" : "ascending"}>
       <button
         type="button"
         className="plain"
+        data-tip={`${hint}\nClick to sort.`}
         onClick={() => {
           const next = { by, down: sort.by === by ? !sort.down : by === "quality" };
           setSort(next);
@@ -134,30 +141,32 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   return (
     <main className="page" ref={box}>
       <h2 className="first">New drafts</h2>
+      <p className="quiet">A model on the internet writes introductions from the papers in your list “Ready”. Nothing is sent or paid until you press the button at the end of this page.</p>
       {ready === 0 && <p className="notice warn">No paper is ready yet. Read and review your papers first.</p>}
       <section className="panel draft">
         <label>
           What should the introduction be like?
-          <textarea value={options.prompt} onChange={(event) => change({ prompt: event.target.value })} rows={11} maxLength={50000} />
+          <textarea value={options.prompt} onChange={(event) => change({ prompt: event.target.value })} rows={11} maxLength={50000} aria-describedby="prompt-hint" />
         </label>
-        <p className="quiet">Describe your topic, your contributions, and what to stress or leave out. Only your papers and this text are used.</p>
+        <p className="quiet" id="prompt-hint">Describe your topic, your contributions, and what to stress or leave out. Only your papers and this text are used.</p>
         <div className="row options-row">
           <label>
             Drafts
-            <select value={options.drafts} onChange={(event) => change({ drafts: Number(event.target.value) })}>
+            <select value={options.drafts} data-tip="How many different introductions to write" aria-describedby="size-hint" onChange={(event) => change({ drafts: Number(event.target.value) })}>
               {[1, 2, 3, 4, 5].map((number) => <option key={number}>{number}</option>)}
             </select>
           </label>
           <label>
             Words in each
-            <select value={options.words} onChange={(event) => change({ words: Number(event.target.value) })}>
+            <select value={options.words} data-tip="The length that the model should aim for" aria-describedby="size-hint" onChange={(event) => change({ words: Number(event.target.value) })}>
               {[500, 1000, 1500, 2000, 2500, 3000, 4000].map((number) => <option key={number}>{number}</option>)}
             </select>
           </label>
         </div>
+        <p className="quiet" id="size-hint">Several drafts let you compare and choose. The length is a goal; a draft can be shorter or longer. More drafts and longer ones cost more.</p>
         {note && (
           <p className="notice bad" role="alert">
-            {note} <button className="link" onClick={() => setAgain(again + 1)}>Try again</button>
+            {note} <button className="link" data-tip="Ask for the models and prices again" onClick={() => setAgain(again + 1)}>Try again</button>
           </p>
         )}
       </section>
@@ -170,10 +179,10 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           <table className="models">
             <thead>
               <tr>
-                {heading("name", "Model")}
-                {heading("quality", "Quality", true)}
-                <th className="number">Price per million tokens, read / written</th>
-                {heading("cost", `Total cost of ${drafts}`, true)}
+                {heading("name", "Model", "The model that writes the drafts")}
+                {heading("quality", "Quality", "General score of the model. Higher is better.", true)}
+                <th className="number"><span data-tip="What OpenRouter asks for the text that the model reads and writes">Price per million tokens, read / written</span></th>
+                {heading("cost", `Total cost of ${drafts}`, "What this run will cost with each model, estimated", true)}
               </tr>
             </thead>
             <tbody>
@@ -181,12 +190,12 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
                 <tr key={one.id} className={one === model ? "ticked" : undefined}>
                   <td>
                     <label>
-                      <input type="radio" name="model" checked={one === model} disabled={!one.fits} onChange={() => change({ model: one.id })} />
+                      <input type="radio" name="model" checked={one === model} disabled={!one.fits} data-tip={one.fits ? `Write the drafts with ${one.name}` : "Your papers are too much text for this model"} onChange={() => change({ model: one.id })} />
                       <span>
                         {one.name}
-                        {one === suggested && <span className="tag good">Best within your limit</span>}
-                        {one.best_value && <span className="tag">Best for its price</span>}
-                        {!one.fits && <span className="tag">Too much text for it</span>}
+                        {one === suggested && <span className="tag good" data-tip="The best of the first choices that costs less than your limit">Best within your limit</span>}
+                        {one.best_value && <span className="tag" data-tip="No cheaper model is as good">Best for its price</span>}
+                        {!one.fits && <span className="tag" data-tip="Choose another model, or leave out some papers">Too much text for it</span>}
                       </span>
                     </label>
                   </td>
@@ -194,19 +203,19 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
                   <td className="number quiet">
                     {money(one.read_price)} / {money(one.write_price)}
                   </td>
-                  <td className={one.cost > estimate.limit ? "number dear" : "number"}>{money(one.cost)}</td>
+                  <td className={one.cost > estimate.limit ? "number dear" : "number"} data-tip={one.cost > estimate.limit ? "More than your limit for one run" : undefined}>{money(one.cost)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <div className="row more-models">
             {level < 2 && (
-              <button type="button" onClick={() => show(level + 1)}>
+              <button type="button" onClick={() => show(level + 1)} data-tip={level === 0 ? "Also show the strongest models of the well-known companies" : "Show every model that can be used"}>
                 <Icon name="down" /> {level === 0 ? "More frontier models" : `All ${models.length} models`}
               </button>
             )}
             {level > 0 && (
-              <button type="button" onClick={() => show(0)}>
+              <button type="button" onClick={() => show(0)} data-tip="Show only good models for their price">
                 Show only the first choices
               </button>
             )}
@@ -223,7 +232,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
             <thead>
               <tr>
                 <th>What you pay for</th>
-                <th className="number">Tokens per draft</th>
+                <th className="number"><span data-tip="A token is about three quarters of an English word">Tokens per draft</span></th>
                 <th className="number">Price per million</th>
                 <th className="number">Cost of {drafts}</th>
               </tr>
@@ -255,11 +264,11 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           {!model.fits && <p className="notice bad">This is too much text for this model. Choose another one, or leave out some papers.</p>}
           {model.cost > estimate.limit && <p className="notice warn">This is more than your limit of ${estimate.limit.toFixed(2)} per run. Choose fewer drafts or a cheaper model, or change the limit in the settings.</p>}
           {estimate.to_review > 0 && <p className="notice warn">Papers still to review: {estimate.to_review}. They are not used.</p>}
-          {key && !key.saved && <p className="notice warn">You need an OpenRouter key to write drafts. <a href="#/settings">Add it in the settings</a>.</p>}
+          {key && !key.saved && <p className="notice warn">You need an OpenRouter key to write drafts. <a href="#/settings" data-tip="Open the settings">Add it in the settings</a>.</p>}
           <p className="quiet">When you write drafts, the introductions of these papers, their reference details and your text are sent to OpenRouter and to the company that runs the model. Your PDFs stay here.</p>
           {list?.busy && <p className="notice warn">Drafts are being written. You can start new ones when they are finished.</p>}
           {refused && <p className="notice bad" role="alert">{refused}</p>}
-          <button className="main" onClick={write} disabled={sending || !list || list.busy || !key?.saved || !model.fits || model.cost > estimate.limit}>
+          <button className="main" data-tip={obstacle || "Send your papers' introductions to the model and pay for the drafts"} onClick={write} disabled={sending || !list || list.busy || !key?.saved || !model.fits || model.cost > estimate.limit}>
             Write {drafts} for about {money(model.cost)}
           </button>
         </section>
