@@ -30,7 +30,10 @@ class Library:
             if project_id not in self._open:
                 if project_id not in self.ids():
                     return None
-                self._open[project_id] = Project(self.path(project_id))
+                changed = self.path(project_id).stat().st_mtime
+                project = self._open[project_id] = Project(self.path(project_id))
+                if "changed" not in project.info():  # made by an earlier version
+                    project.set_info(changed=str(int(changed)))
             return self._open[project_id]
 
     def create(self, name, folder):
@@ -42,7 +45,18 @@ class Library:
                 project_id, number = f"{base}-{number}", number + 1
             project = self._open[project_id] = Project(self.path(project_id))
         project.set_info(name=name, folder=str(folder))
+        project.touch()
         return project_id
+
+    def delete(self, project_id):
+        """Delete the project for good. The folder with the PDFs is not touched."""
+        with self._lock:
+            if project_id in self._open:
+                self._open.pop(project_id).close()
+            path = self.path(project_id)
+            path.unlink()
+            for extra in (".log", ".sqlite-journal"):
+                path.with_suffix(extra).unlink(missing_ok=True)
 
     def close(self):
         with self._lock:

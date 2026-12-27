@@ -21,7 +21,7 @@ v2 must fix three problems in v1:
 
 ## 3. The app
 
-- **Type:** a local app that opens in the user's web browser.
+- **Type:** a desktop app with its own window. It runs on the user's computer and does not open in the web browser.
 - **Project size:** designed for up to 500 papers per project. A user can have many projects on different subjects.
 
 ### Workflow

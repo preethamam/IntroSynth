@@ -66,6 +66,10 @@ How it works: [REFERENCES.md](REFERENCES.md)
 - [x] Check the seven papers marked for review in the app (5 correct, 2 with a few stray words, which the app had pointed out)
 - [x] Try a basic installer
 - [x] Install PaddleOCR-VL and Docling automatically on the first start (Windows)
+- [x] Give the app its own window instead of a browser tab (tested on Windows)
+- [x] Add a left pane with the projects, archive, trash and lists, a project table, and a light and dark look
+- [x] Make the project page an editor: papers and outline, PDF, introduction, with movable dividers
+- [x] Add a guide inside the app (Help button)
 
 How to use it: [APP.md](APP.md)
 
@@ -73,6 +77,9 @@ How to use it: [APP.md](APP.md)
 
 - [ ] Connect to online models through OpenRouter
 - [ ] Show the estimated cost before each run
+- [ ] Add a **Drafts** list above the papers. A draft opens in the editor, with a box for follow-up prompts below it
+- [ ] Show the cited paper's PDF beside the draft when a citation is clicked, to check each claim against its source
+- [ ] Keep the versions of each draft, to compare them and go back
 - [ ] Generate 3 to 5 drafts from the papers and the user's prompt, for at most $3 to $5 in total
 - [ ] Tune drafts with follow-up prompts, with a separate spending limit
 - [ ] Match the author's writing style
@@ -88,7 +95,7 @@ How to use it: [APP.md](APP.md)
 ## 7. Release
 
 - [ ] Combine drafts from several subjects
-- [ ] Build installers for Windows, macOS and Linux
+- [ ] Build installers for Windows, macOS and Linux, and test the app's window on each
 - [ ] Install PaddleOCR-VL automatically on macOS and Linux too
 - [ ] Update the app from inside: show "A new version of IntroSynth is available" with a button that downloads the setup file to a temporary folder, checks that it is genuine and complete, installs it and opens the app again. Never during a run or with unsaved changes. Optional setting: update silently
 - [ ] Before each release, test new versions of PaddleOCR-VL and Docling: automatic tests, the 40 checked papers and the installed app. Take them only if the results are at least as good

@@ -1,46 +1,178 @@
 import { type FormEvent, useState } from "react";
-import { ask, type Job, type ProjectSummary, useData } from "./api";
+import { ask, type Job, type Place, type ProjectSummary } from "./api";
+import { deleteAll, MOVED, moveAll, ProjectMenu, targets } from "./ProjectMenu";
 import { ReaderSetup } from "./ReaderSetup";
-import { useKeptScroll } from "./view";
+import { recall, remember, useKeptScroll } from "./view";
 
-export function Home({ job }: { job: Job }) {
-  const { data: projects, error } = useData<ProjectSummary[]>("projects");
-  useKeptScroll("scroll:home", projects !== null);
+const TITLES: Record<Place, string> = { "": "All projects", archive: "Archive", trash: "Trash" };
+const EMPTY: Record<Place, string> = {
+  "": "You have no projects here. Older ones may be in the archive or the trash.",
+  archive: "The archive is empty. Move projects here that you don't need every day.",
+  trash: "The trash is empty.",
+};
+
+type Column = "name" | "papers" | "changed";
+const size = ({ counts }: ProjectSummary) => counts.review + counts.ready + counts.failed + counts.excluded;
+const ORDER: Record<Column, (a: ProjectSummary, b: ProjectSummary) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }),
+  papers: (a, b) => size(a) - size(b),
+  changed: (a, b) => a.changed - b.changed,
+};
+
+interface Props {
+  place: Place;
+  projects: ProjectSummary[] | null;
+  job: Job;
+  changed: () => void;
+}
+
+export function Home({ place, projects, job, changed }: Props) {
+  useKeptScroll(`scroll:home${place}`, projects !== null);
   const [adding, setAdding] = useState(false);
-  if (error) return <main className="notice bad">{error}</main>;
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<{ by: Column; down: boolean }>(recall("sort") ?? { by: "changed", down: true });
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [menu, setMenu] = useState<{ project: ProjectSummary; x: number; y: number } | null>(null);
+  const [note, setNote] = useState("");
   if (!projects) return <main />;
-  const showForm = adding || projects.length === 0;
+
+  const here = projects.filter((project) => project.place === place);
+  const words = search.toLowerCase().split(/\s+/);
+  const rows = here.filter((project) => words.every((word) => `${project.name} ${project.folder}`.toLowerCase().includes(word)));
+  rows.sort((a, b) => ORDER[sort.by](a, b) * (sort.down ? -1 : 1));
+  const chosen = rows.filter((project) => ticked.includes(project.id)); // only what can be seen
+  const showForm = place === "" && (adding || projects.length === 0);
+
+  const done = (problem: string) => {
+    setNote(problem);
+    changed();
+  };
+  const all = async (work: Promise<string | null>) => {
+    const problem = await work;
+    if (problem === null) return; // the user changed their mind
+    setTicked([]);
+    done(problem);
+  };
+  const heading = (by: Column, title: string, number = false) => (
+    <th className={number ? "number" : undefined} aria-sort={sort.by !== by ? undefined : sort.down ? "descending" : "ascending"}>
+      <button
+        className="plain"
+        onClick={() => {
+          const next = { by, down: sort.by === by ? !sort.down : by !== "name" };
+          setSort(next);
+          remember("sort", next);
+        }}
+      >
+        {title} <span aria-hidden="true">{sort.by !== by ? "" : sort.down ? "↓" : "↑"}</span>
+      </button>
+    </th>
+  );
+
   return (
     <main className="page">
       <ReaderSetup />
-      <div className="row">
-        <h1>Projects</h1>
-        {!showForm && (
+      <div className="row title">
+        <h1>{TITLES[place]}</h1>
+        {place === "" && !showForm && (
           <button className="main push" onClick={() => setAdding(true)}>
             New project
           </button>
         )}
       </div>
+      {place === "trash" && here.length > 0 && <p className="quiet">Projects stay here until you delete them forever. Your PDF files are never deleted.</p>}
       {projects.length === 0 && <p>A project is one folder of papers on the same topic. The app reads their introductions so that you can check them.</p>}
       {showForm && <NewProject cancel={projects.length ? () => setAdding(false) : undefined} />}
-      <ul className="cards">
-        {projects.map((project) => {
-          const { review, ready, failed } = project.counts;
-          return (
-            <li key={project.id}>
-              <a href={`#/project/${project.id}`}>
-                <strong>{project.name}</strong>
-                <span className="quiet path">{project.folder}</span>
-                <span>
-                  {job.active && job.project === project.id ? "Being processed" : ready + review + failed === 0 ? "Not started" : `${ready} ready, ${review} to review, ${failed} failed`}
-                </span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+      {note && (
+        <p className="notice bad" role="alert">
+          {note}
+        </p>
+      )}
+      {here.length === 0 && projects.length > 0 && <p className="quiet">{EMPTY[place]}</p>}
+      {here.length > 0 && (
+        <>
+          <div className="row tools">
+            {chosen.length > 0 ? (
+              <>
+                <span>{chosen.length} selected</span>
+                {targets(place).map((name) => (
+                  <button key={name} onClick={() => all(moveAll(chosen, name))}>
+                    {MOVED[name]}
+                  </button>
+                ))}
+                {place === "trash" && (
+                  <button className="danger" onClick={() => all(deleteAll(chosen))}>
+                    Delete forever
+                  </button>
+                )}
+              </>
+            ) : (
+              <input className="grow" type="search" placeholder={place ? `Search in the ${place}` : "Search in all projects"} aria-label="Search projects" value={search} onChange={(event) => setSearch(event.target.value)} />
+            )}
+          </div>
+          {rows.length === 0 ? (
+            <p className="quiet">No project matches your search.</p>
+          ) : (
+            <table className="projects">
+              <thead>
+                <tr>
+                  <th className="tick">
+                    <input type="checkbox" aria-label="Select all projects" checked={chosen.length === rows.length} ref={(box) => { if (box) box.indeterminate = chosen.length > 0 && chosen.length < rows.length; }} onChange={(event) => setTicked(event.target.checked ? rows.map((project) => project.id) : [])} />
+                  </th>
+                  {heading("name", "Title")}
+                  {heading("papers", "Papers", true)}
+                  <th>Status</th>
+                  {heading("changed", "Last modified")}
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((project) => (
+                  <tr
+                    key={project.id}
+                    className={ticked.includes(project.id) ? "ticked" : undefined}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setMenu({ project, x: event.clientX, y: event.clientY });
+                    }}
+                  >
+                    <td className="tick">
+                      <input type="checkbox" aria-label={`Select ${project.name}`} checked={ticked.includes(project.id)} onChange={(event) => setTicked(event.target.checked ? [...ticked, project.id] : ticked.filter((id) => id !== project.id))} />
+                    </td>
+                    <td>
+                      <a href={`#/project/${project.id}`}>{project.name}</a>
+                      <span className="quiet file">{project.folder}</span>
+                    </td>
+                    <td className="number">{size(project)}</td>
+                    <td>{status(project, job)}</td>
+                    <td title={new Date(project.changed * 1000).toLocaleString()}>{when(project.changed)}</td>
+                    <td className="number">
+                      <ProjectMenu project={project} done={done} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+      {menu && <ProjectMenu key={`${menu.project.id} ${menu.x} ${menu.y}`} project={menu.project} at={menu} close={() => setMenu(null)} done={done} />}
     </main>
   );
+}
+
+function status(project: ProjectSummary, job: Job) {
+  const { review, failed } = project.counts;
+  if (job.active && job.project === project.id) return "Being processed";
+  if (size(project) === 0) return "Not started";
+  const open = [review && `${review} to review`, failed && `${failed} failed`].filter(Boolean).join(", ");
+  return <>{open || (project.unfinished ? "Not finished" : <span className="tag good">All ready</span>)}</>;
+}
+
+function when(seconds: number) {
+  const date = new Date(seconds * 1000);
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const day = (back: number) => new Date(Date.now() - back * 86_400_000).toDateString() === date.toDateString();
+  return day(0) ? `Today, ${time}` : day(1) ? `Yesterday, ${time}` : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
 function NewProject({ cancel }: { cancel?: () => void }) {

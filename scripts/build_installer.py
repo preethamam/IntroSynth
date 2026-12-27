@@ -18,7 +18,7 @@ ENVIRONMENT = BASE / "installer-env"
 WORK = BASE / "installer-build"
 SCRIPTS = ENVIRONMENT / ("Scripts" if sys.platform == "win32" else "bin")
 PYTHON = SCRIPTS / ("python.exe" if sys.platform == "win32" else "python")
-TOOLS = ["pyinstaller>=6.22", "pillow>=11"]
+TOOLS = ["pyinstaller>=6.22"]
 LICENCES = """
 import importlib.metadata as metadata, sys
 from pathlib import Path
@@ -28,19 +28,6 @@ for package in metadata.distributions():
             target = Path(sys.argv[1]) / package.metadata["Name"] / file.name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(Path(package.locate_file(file)).read_bytes())
-"""
-ICON = """
-import sys
-from PIL import Image, ImageDraw
-scale = 16
-image = Image.new("RGBA", (32 * scale, 32 * scale))
-draw = ImageDraw.Draw(image)
-place = lambda *numbers: [number * scale for number in numbers]
-draw.rounded_rectangle(place(0, 0, 32, 32), 7 * scale, "#1f5f8b")
-draw.polygon(place(9, 8, 18, 8, 23, 13, 23, 24, 9, 24), "#ffffff")
-for right, y in ((20, 15), (20, 18), (17, 21)):
-    draw.line(place(12, y, right, y), "#1f5f8b", round(1.6 * scale))
-image.save(sys.argv[1], sizes=[(size, size) for size in (16, 24, 32, 48, 64, 128, 256)])
 """
 
 
@@ -81,7 +68,6 @@ def main():
     if WORK.exists():
         shutil.rmtree(WORK)
     WORK.mkdir(parents=True)
-    run(PYTHON, "-c", ICON, WORK / "icon.ico")
     run(PYTHON, "-c", LICENCES, WORK / "licences")
     run(PYTHON, "-m", "PyInstaller", ROOT / "installer" / "introsynth.spec", "--noconfirm", "--log-level", "WARN", "--workpath", WORK / "work", "--distpath", WORK / "dist", env={**os.environ, "PATH": library_path()})
     program = WORK / "dist" / "IntroSynth"
@@ -93,7 +79,7 @@ def main():
     compiler = inno_setup()
     if not compiler:
         sys.exit("Inno Setup 6 was not found, so there is no setup file. Install it from https://jrsoftware.org/isdl.php")
-    run(compiler, "/Q", f"/DVersion={project['version']}", f"/DSource={program}", f"/DOutput={WORK}", ROOT / "installer" / "windows.iss")
+    run(compiler, "/Q", f"/DVersion={project['version']}", f"/DSource={program}", f"/DOutput={WORK}", f"/DIcon={ROOT / 'assimilator' / 'server' / 'icon.ico'}", ROOT / "installer" / "windows.iss")
     setup = next(WORK.glob("*-setup.exe"))
     print(f"Built {setup} ({setup.stat().st_size / 1e6:.0f} MB)")
 

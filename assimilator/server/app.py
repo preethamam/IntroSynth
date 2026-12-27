@@ -15,8 +15,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ..engine import find_papers
-from ..references.bibliography import Entry
 from ..readers.setup import ReaderSetup
+from ..references.bibliography import Entry
 from ..references.citations import link
 from ..settings import Settings, all_gpus
 from . import dialog
@@ -30,6 +30,15 @@ HOSTS = ("127.0.0.1", "localhost")
 class NewProject(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     folder: str
+
+
+class ProjectChange(BaseModel):
+    name: str | None = Field(None, max_length=100, pattern=r"\S")
+    place: Literal["", "archive", "trash"] | None = None
+
+
+class Theme(BaseModel):
+    theme: Literal["", "light", "dark"]
 
 
 class Run(BaseModel):
@@ -99,6 +108,7 @@ def create_app(library, key, jobs=None):
     jobs = jobs or Jobs(library)
     app.state.jobs = jobs
     app.state.quit = lambda: None  # set by run.py
+    app.state.window = None  # the app's own window, if it has one; set by run.py
     setup = app.state.setup = ReaderSetup()
     view_file = library.folder.parent / "view.json"
     view_lock = threading.Lock()
@@ -141,7 +151,13 @@ def create_app(library, key, jobs=None):
         papers = [{**paper, "category": category(paper)} for paper in papers]
         info = project.info()
         counts = {name: sum(paper["category"] == name for paper in papers) for name in ("review", "ready", "failed", "excluded")}
-        return {"id": project_id, "name": info.get("name", project_id), "folder": info.get("folder", ""), "mode": info.get("mode", "auto"), "unfinished": bool(info.get("unfinished")), "counts": counts, "papers": papers}
+        return {"id": project_id, "name": info.get("name", project_id), "folder": info.get("folder", ""), "mode": info.get("mode", "auto"), "unfinished": bool(info.get("unfinished")),
+                "place": info.get("place", ""), "changed": int(info["changed"]), "counts": counts, "papers": papers}
+
+    def not_running(project_id):
+        state = jobs.state()
+        if state.get("active") and state["project"] == project_id:
+            raise HTTPException(409, "This project is being processed. Wait until it is finished, or stop it.")
 
     @app.get("/api/system")
     def system():
@@ -171,6 +187,13 @@ def create_app(library, key, jobs=None):
         app.state.quit()
         return {}
 
+    @app.post("/api/show")
+    def show():
+        """Used by a second start of the app."""
+        if app.state.window:
+            app.state.window.show()
+        return {"shown": app.state.window is not None}
+
     @app.put("/api/preferences")
     def preferences(change: Preferences):
         Settings.save(**change.model_dump())
@@ -193,6 +216,13 @@ def create_app(library, key, jobs=None):
             part.replace(view_file)
         return {}
 
+    @app.post("/api/theme")
+    def theme(change: Theme):
+        """Give the frame of the window the colours of the pages. The pages remember the choice themselves, in the view."""
+        if app.state.window:
+            app.state.window.set_theme(change.theme)
+        return {}
+
     @app.get("/api/job")
     def job():
         return jobs.state()
@@ -204,7 +234,7 @@ def create_app(library, key, jobs=None):
 
     @app.post("/api/choose-folder")
     def choose_folder():
-        folder = dialog.choose_folder()
+        folder = app.state.window.choose_folder() if app.state.window else dialog.choose_folder()
         return {"available": folder is not None, "folder": folder or ""}
 
     @app.get("/api/projects")
@@ -226,6 +256,38 @@ def create_app(library, key, jobs=None):
         folder = Path(result["folder"])
         known = {paper["file"] for paper in result["papers"]}
         return {**result, "folder_found": folder.is_dir(), "waiting": sum(path.name not in known for path in find_papers(folder)) if folder.is_dir() else 0}
+
+    @app.patch("/api/projects/{project_id}")
+    def change_project(project_id: str, change: ProjectChange):
+        """Rename the project, or move it to the archive, to the trash or back."""
+        found = project_of(project_id)
+        if change.place is not None:
+            if change.place:
+                not_running(project_id)
+            found.set_info(place=change.place)
+        if change.name is not None:
+            found.set_info(name=change.name.strip())
+            found.touch()
+        return project(project_id)
+
+    @app.delete("/api/projects/{project_id}")
+    def delete_project(project_id: str):
+        if project_of(project_id).info().get("place") != "trash":
+            raise HTTPException(409, "Move the project to the trash first.")
+        not_running(project_id)
+        try:
+            library.delete(project_id)
+        except OSError:
+            raise HTTPException(409, "The project could not be deleted, because another program is using its file. Try again later.") from None
+        return {}
+
+    @app.post("/api/projects/{project_id}/open-folder")
+    def open_folder(project_id: str):
+        folder = Path(project_of(project_id).info().get("folder", ""))
+        if not folder.is_absolute() or not folder.is_dir():
+            raise HTTPException(400, "The folder with the PDFs was not found. Was it moved or renamed?")
+        dialog.open_folder(folder)
+        return {}
 
     @app.post("/api/projects/{project_id}/run")
     def run(project_id: str, options: Run):
@@ -272,6 +334,7 @@ def create_app(library, key, jobs=None):
             if change.review == "accepted" and not project.text(paper_id).strip():
                 raise HTTPException(400, "This paper has no introduction yet. Use Edit to paste it in.")
             project.set_review(paper_id, change.review)
+        project.touch()
         return paper(project_id, paper_id)
 
     @app.put("/api/projects/{project_id}/papers/{paper_id}/citations/{citation_id}")
@@ -284,6 +347,7 @@ def create_app(library, key, jobs=None):
             raise HTTPException(409, "This paper has been updated meanwhile. Open it again and repeat your choice.")
         project.set_choice(paper_id, *place, choice.entries)
         link_again(project, paper_id)
+        project.touch()
         return paper(project_id, paper_id)
 
     @app.get("/api/projects/{project_id}/papers/{paper_id}/pdf")
@@ -295,6 +359,14 @@ def create_app(library, key, jobs=None):
         return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
 
     if STATIC.is_dir():
+        @app.get("/")
+        def pages():
+            page = (STATIC / "index.html").read_text(encoding="utf-8")
+            extra = 'class="window" ' if app.state.window else ""
+            if view().get("theme") in ("light", "dark"):  # from the start, so that the page doesn't flash
+                extra += f'style="color-scheme: {view()["theme"]}" '
+            return HTMLResponse(page.replace("<html ", f"<html {extra}", 1))
+
         app.mount("/", StaticFiles(directory=STATIC, html=True))
     else:
         @app.get("/")

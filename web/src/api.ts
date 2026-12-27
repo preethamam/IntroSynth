@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type Category = "review" | "ready" | "failed" | "excluded";
+export const LISTS: Record<Category, string> = { review: "To review", ready: "Ready", failed: "Failed", excluded: "Left out" };
+export type Place = "" | "archive" | "trash";
 export type Mode = "auto" | "best" | "faster";
 
 export interface Flag {
@@ -27,6 +29,9 @@ export interface ProjectSummary {
   name: string;
   folder: string;
   mode: Mode;
+  unfinished: boolean;
+  place: Place;
+  changed: number; // seconds since 1970
   counts: Record<Category, number>;
 }
 
@@ -34,7 +39,6 @@ export interface Project extends ProjectSummary {
   papers: PaperRow[];
   folder_found: boolean;
   waiting: number;
-  unfinished: boolean;
 }
 
 export interface Citation {
@@ -141,7 +145,7 @@ export async function ask<T>(address: string, method = "GET", body?: unknown): P
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error("The app is not running any more. Start it again and use the page that it opens.");
+    throw new Error("The app is not running any more. Close it and start it again.");
   }
   const data = await answer.json().catch(() => null);
   if (!answer.ok) {

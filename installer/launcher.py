@@ -35,6 +35,9 @@ def check():
         import assimilator.server.app
         from assimilator.settings import SOURCE
 
+        if sys.platform == "win32":  # the parts of the app's own window
+            import webview.platforms.edgechromium  # noqa: F401
+
         ElementTree.fromstring("<a/>")
         sqlite3.connect(":memory:").execute("select 1")
         ssl.create_default_context()

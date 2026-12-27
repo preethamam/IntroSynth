@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { ask, type Category, type Job } from "./api";
+import { ask, type Category, type Job, type Place, type ProjectSummary, useData } from "./api";
+import { HelpPage } from "./HelpPage";
 import { Home } from "./Home";
-import { ProjectPage } from "./ProjectPage";
-import { Review } from "./Review";
+import { Pane } from "./Pane";
 import { SettingsPage } from "./SettingsPage";
 import { remember } from "./view";
+import { Workspace } from "./Workspace";
 
 /** The address after #, such as #/project/cracks/review/12 */
 function useRoute() {
@@ -53,38 +54,45 @@ export function App() {
     return () => clearInterval(timer);
   }, [refreshJob, closed]);
 
+  // The names and counts for the left pane and the table
+  const { data: projects, refresh: refreshProjects } = useData<ProjectSummary[]>("projects");
+  const changed = useCallback(() => void refreshProjects(), [refreshProjects]);
+  useEffect(changed, [changed, page, project, job.active, job.step, job.done]);
+  useEffect(() => {
+    if (page === "project" && project) remember("last", project);
+  }, [page, project]);
+  useEffect(() => {
+    const pressed = (event: KeyboardEvent) => {
+      if (event.key !== "F1") return;
+      event.preventDefault();
+      window.location.hash = "#/help";
+    };
+    window.addEventListener("keydown", pressed);
+    return () => window.removeEventListener("keydown", pressed);
+  }, []);
+
   if (closed) return <main className="page"><h1>The app is closed</h1><p>You can close this tab. Start the app again to continue where you stopped.</p></main>;
 
-  let content = <Home job={job} />;
-  if (page === "settings") {
+  let content = <Home key={page} place={(["archive", "trash"].includes(page) ? page : "") as Place} projects={projects} job={job} changed={changed} />;
+  if (page === "help") {
+    content = <HelpPage topic={project} />;
+  } else if (page === "settings") {
     content = <SettingsPage />;
-  } else if (page === "project" && project && paper) {
-    content = <Review key={project} project={project} tab={tab as Category} paper={Number(paper)} job={job} />;
   } else if (page === "project" && project) {
-    content = <ProjectPage key={project} id={project} tab={tab as Category | undefined} job={job} refreshJob={refreshJob} />;
+    content = <Workspace key={project} id={project} tab={tab as Category | "all" | undefined} paper={paper ? Number(paper) : undefined} job={job} refreshJob={refreshJob} changed={changed} />;
   }
 
   return (
     <>
-      <header className="top">
-        <a className="brand" href="#/">
-          <img src="/icon.svg" alt="" width="24" height="24" /> IntroSynth
-        </a>
-        <span className="tagline">Cited introductions from your research papers</span>
-        {job.active && job.project !== project && <a href={`#/project/${job.project}`}>A project is being processed</a>}
-        <a className="push" href="#/settings">
-          Settings
-        </a>
-        <button className="link" onClick={quit}>
-          Quit
-        </button>
-      </header>
+      <Pane page={page} open={page === "project" ? project : undefined} projects={projects ?? []} job={job} quit={quit} />
+      <div className="content">
       {lost && (
         <p className="notice bad" role="alert">
           {lost}
         </p>
       )}
       {content}
+      </div>
     </>
   );
 }

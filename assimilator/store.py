@@ -2,6 +2,7 @@
 import json
 import sqlite3
 import threading
+import time
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -185,6 +186,10 @@ class Project:
         with self._lock, self._db:
             self._db.executemany("INSERT OR REPLACE INTO info VALUES (?, ?)", values.items())
 
+    def touch(self):
+        """Remember when the user or a run changed the project last. The date of the file also changes when the project is only opened."""
+        self.set_info(changed=str(int(time.time())))
+
     def save_references(self, paper_id, entries, sentences):
         """Save a paper's reference list and its linked sentences. Unchanged entries keep their IDs."""
         with self._lock, self._db:
@@ -321,7 +326,8 @@ class Project:
             self._db.execute("INSERT OR REPLACE INTO lookups VALUES (?, ?)", (question, json.dumps(answer, ensure_ascii=False)))
 
     def close(self):
-        self._db.close()
+        with self._lock:  # not while another thread is reading
+            self._db.close()
 
     def __enter__(self):
         return self

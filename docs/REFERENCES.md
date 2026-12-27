@@ -5,7 +5,7 @@ This step reads the reference list of every paper, links each sentence of an int
 ## Run
 
 ```
-python -m assimilator references "folder of PDFs" --project "my project.sqlite"
+python -m introsynth references "folder of PDFs" --project "my project.sqlite"
 ```
 
 | Option | Meaning |

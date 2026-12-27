@@ -33,7 +33,7 @@ Automatic installation of PaddleOCR-VL works on 64-bit Windows with an Intel or 
 ## Run
 
 ```
-python -m assimilator extract "folder of PDFs" --project "my project.sqlite" --export "results"
+python -m introsynth extract "folder of PDFs" --project "my project.sqlite" --export "results"
 ```
 
 | Option | Meaning |

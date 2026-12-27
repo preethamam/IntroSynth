@@ -1,6 +1,7 @@
 import hashlib
 import http.server
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -9,6 +10,7 @@ import threading
 import time
 import urllib.request
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,10 +22,11 @@ from assimilator.references.bibliography import Entry
 from assimilator.references.citations import link
 from assimilator.references.engine import link_project
 from assimilator.references.lookup import Lookup, Service
-from assimilator.server.app import create_app
+from assimilator.server.app import STATIC, create_app
 from assimilator.server.jobs import Jobs
 from assimilator.server.library import Library
-from assimilator.server.run import running, running_file, serve
+from assimilator.server.run import bring_to_front, running, running_file, serve
+from assimilator.server.window import NoWindow, saved_size
 from assimilator.settings import Settings, mark_ready, move_old_folder, reader_python, ready, recipe
 from assimilator.store import Project
 
@@ -111,6 +114,83 @@ def test_new_project(client, folder, tmp_path):
     assert client.get("/api/projects/my-cracks").json()["waiting"] == 3
     assert client.get("/api/projects/..%2Fsettings").status_code == 404
     assert client.get("/api/projects/missing").status_code == 404
+
+
+def test_rename_archive_and_trash(client, project):
+    made = project.rsplit("/", 1)[1]
+    client.library.get(made).set_info(changed="1000")
+    assert client.patch(project, json={"place": "archive"}).json()["place"] == "archive"
+    assert client.get("/api/projects").json()[0]["changed"] == 1000  # moving it is not a change of its content
+    assert client.patch(project, json={"name": "  "}).status_code == client.patch(project, json={"place": "elsewhere"}).status_code == 422
+    renamed = client.patch(project, json={"name": " New name "}).json()
+    assert (renamed["name"], renamed["id"]) == ("New name", made) and renamed["changed"] > 1000
+
+
+def test_delete_forever(client, project, folder):
+    made = project.rsplit("/", 1)[1]
+    assert client.delete(project).status_code == 409  # only from the trash
+    client.patch(project, json={"place": "trash"})
+    assert client.delete(project).status_code == 200
+    assert client.get(project).status_code == 404 and client.get("/api/projects").json() == []
+    assert not list(client.library.folder.glob(f"{made}*")) and len(list(folder.glob("*.pdf"))) == 3
+
+
+def test_a_project_that_is_processed_stays(client, folder):
+    started, hold = threading.Event(), threading.Event()
+
+    def extract(*_, **__):
+        started.set()
+        hold.wait(10)
+
+    client.jobs.extract = extract
+    made = client.post("/api/projects", json={"name": "p", "folder": str(folder)}).json()["id"]
+    client.post(f"/api/projects/{made}/run", json={})
+    assert started.wait(10)
+    try:
+        assert client.patch(f"/api/projects/{made}", json={"place": "trash"}).status_code == 409
+        client.library.get(made).set_info(place="trash")
+        assert client.delete(f"/api/projects/{made}").status_code == 409
+    finally:
+        hold.set()
+        client.jobs.wait(10)
+
+
+def test_last_modified(client, project, tmp_path):
+    made = project.rsplit("/", 1)[1]
+    changed = lambda: client.get(project).json()["changed"]
+    for work in (lambda paper: client.patch(f"{project}/papers/{paper}", json={"review": "accepted"}), lambda _: client.post(f"{project}/run", json={"mode": "faster"})):
+        client.library.get(made).set_info(changed="1000")
+        assert work(papers(client, project)["a.pdf"]["id"]).status_code == 200
+        client.jobs.wait(20)
+        assert changed() > 1000
+    client.library.get(made)._db.execute("DELETE FROM info WHERE key = 'changed'")  # as in an earlier version
+    client.library.get(made)._db.commit()
+    client.library.close()
+    os.utime(client.library.path(made), (2000, 2000))
+    assert changed() == 2000
+    client.library.close()
+    assert changed() == 2000
+
+
+def test_open_the_folder(client, project, folder, monkeypatch):
+    opened = []
+    monkeypatch.setattr("assimilator.server.dialog.open_folder", opened.append)
+    assert client.post(f"{project}/open-folder").status_code == 200 and opened == [folder]
+    client.library.get(project.rsplit("/", 1)[1]).set_info(folder=str(folder / "missing"))
+    assert client.post(f"{project}/open-folder").status_code == 400 and len(opened) == 1
+
+
+@pytest.mark.skipif(not STATIC.is_dir(), reason="the pages are not built")
+def test_colours(client):
+    assert "color-scheme:" not in client.get("/").text
+    client.put("/api/view", json={"theme": "dark"})
+    assert '<html style="color-scheme: dark" ' in client.get("/").text
+    client.put("/api/view", json={"theme": '"><script>'})
+    assert "<script>" not in client.get("/").text.split("<head>")[0]
+    themes = []
+    client.app.state.window = SimpleNamespace(set_theme=themes.append)
+    assert client.post("/api/theme", json={"theme": "light"}).status_code == 200 and themes == ["light"]
+    assert client.post("/api/theme", json={"theme": "pink"}).status_code == 422
 
 
 def test_run(client, project):
@@ -473,7 +553,7 @@ def test_a_second_start_finds_the_running_app(tmp_path, monkeypatch):
     assert running() is None
     running_file().write_text('{"port": 1, "key": "x"}')  # left behind by a crash
     assert running() is None
-    thread = threading.Thread(target=serve, args=(0, False), daemon=True)
+    thread = threading.Thread(target=serve, args=(0, "nothing"), daemon=True)
     thread.start()
     for _ in range(100):
         if address := running():
@@ -484,3 +564,63 @@ def test_a_second_start_finds_the_running_app(tmp_path, monkeypatch):
     urllib.request.urlopen(request, timeout=5).read()
     thread.join(20)
     assert not thread.is_alive() and not running_file().exists() and installed
+
+
+# The app's own window
+
+class FakeWindow:
+    """Stands for the window: closes by itself as soon as the app answers."""
+
+    def __init__(self, address, busy):
+        self.address, self.question = address, busy()
+        self.shown = 0
+        FakeWindow.last = self
+
+    def run(self):
+        while not (address := running()):
+            time.sleep(0.05)
+        bring_to_front(address)
+
+    def show(self):
+        self.shown += 1
+
+    def close(self):
+        pass
+
+
+def test_the_app_ends_with_its_window(monkeypatch):
+    monkeypatch.setattr(ReaderSetup, "start", lambda self: None)
+    monkeypatch.setattr("assimilator.server.run.AppWindow", FakeWindow)
+    monkeypatch.setattr("webbrowser.open", lambda address: pytest.fail("the browser opened"))
+    serve()  # ends without help
+    assert FakeWindow.last.shown == 1 and FakeWindow.last.question is None and not running_file().exists()
+
+
+def test_the_browser_is_used_if_there_is_no_window(monkeypatch):
+    def no_window(*_):
+        raise NoWindow("a part is missing")
+
+    opened = threading.Event()
+    monkeypatch.setattr(ReaderSetup, "start", lambda self: None)
+    monkeypatch.setattr("assimilator.server.run.AppWindow", no_window)
+    monkeypatch.setattr("webbrowser.open", lambda address: opened.set())
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    assert opened.wait(20)
+    port, key = re.fullmatch(r"http://127.0.0.1:(\d+)/\?key=(.+)", running()).groups()
+    urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/quit", method="POST", headers={"Cookie": f"introsynth={key}"}), timeout=5).read()
+    thread.join(20)
+    assert not thread.is_alive()
+
+
+def test_the_window_chooses_the_folder(client):
+    client.app.state.window = SimpleNamespace(choose_folder=lambda: "C:/Papers")
+    assert client.post("/api/choose-folder").json() == {"available": True, "folder": "C:/Papers"}
+
+
+def test_the_app_starts_maximised_and_keeps_the_size_of_the_smaller_window(tmp_path):
+    assert saved_size() == {"width": 1280, "height": 860, "maximized": True}
+    (tmp_path / "window.json").write_text('{"width": 1500, "height": 10, "maximized": false}')
+    assert saved_size() == {"width": 1500, "height": 520, "maximized": True}  # never too small to use
+    (tmp_path / "window.json").write_text("damaged")
+    assert saved_size()["height"] == 860

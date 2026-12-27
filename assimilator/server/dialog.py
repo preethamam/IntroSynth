@@ -1,4 +1,5 @@
-"""The computer's own window for choosing a folder. A web page can't show one that returns the path."""
+"""Folders on the user's computer: open one, or choose one when the app runs in the browser (the app's own window has a dialog itself)."""
+import os
 import subprocess
 import sys
 
@@ -12,6 +13,14 @@ def choose_folder():
     except (OSError, subprocess.TimeoutExpired):
         return None
     return run.stdout.strip() if run.returncode == 0 else None
+
+
+def open_folder(folder):
+    """Show the folder in the file manager."""
+    if sys.platform == "win32":
+        os.startfile(folder)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(folder)])
 
 
 def show():

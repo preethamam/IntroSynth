@@ -1,4 +1,4 @@
-"""Command line: python -m assimilator app, or extract|references "<folder of PDFs>" --project "<file>.sqlite" """
+"""Command line: python -m introsynth app, or extract|references "<folder of PDFs>" --project "<file>.sqlite" """
 import argparse
 import csv
 import signal
@@ -64,7 +64,7 @@ def link_references(options):
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(prog="python -m assimilator")
+    parser = argparse.ArgumentParser(prog="python -m introsynth")
     commands = parser.add_subparsers(dest="command", required=True)
     extract = commands.add_parser("extract", help="extract the introductions of a folder of PDFs")
     extract.add_argument("folder", type=Path)
@@ -78,14 +78,15 @@ def main():
     references.add_argument("folder", type=Path)
     references.add_argument("--project", type=Path, required=True, help="project file made by extract")
     references.add_argument("--offline", action="store_true", help="don't look up reference details online")
-    app = commands.add_parser("app", help="open the graphical app in the browser")
+    app = commands.add_parser("app", help="open the graphical app")
     app.add_argument("--port", type=int, default=0)
-    app.add_argument("--no-browser", action="store_true", help="only print the address")
+    app.add_argument("--browser", action="store_const", const="browser", dest="show", default="window", help="use the browser instead of the app's own window")
+    app.add_argument("--no-window", action="store_const", const="nothing", dest="show", help="only print the address, for tests")
     commands.add_parser("choose-folder")
     options = parser.parse_args()
     if options.command == "app":
         from .server.run import serve
-        return serve(options.port, not options.no_browser)
+        return serve(options.port, options.show)
     if options.command == "choose-folder":
         from .server.dialog import show
         return show()

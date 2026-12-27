@@ -1,20 +1,35 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ask, type Category, type Citation, type Job, type Paper, type Project, useData } from "./api";
+import { createPortal } from "react-dom";
+import { ask, type Category, type Citation, type Job, LISTS, type Paper, type Project, useData } from "./api";
+import { Divider } from "./Divider";
+import { Icon } from "./Icon";
 import { AllReferences, CitationDetails, IntroText } from "./IntroText";
 import { type Place, placeInBox, placeInText, showInBox, showInText } from "./place";
-import { TABS } from "./ProjectPage";
-import { recall, remember } from "./view";
+import { recall, remember, startRound } from "./view";
+import type { Layout } from "./Workspace";
 
 const REASONS: Record<string, string> = { caption: "Caption", image: "Picture", table: "Table", label: "Words from a figure" };
 
-export function Review({ project: projectId, tab, paper: paperId, job }: { project: string; tab: Category; paper: number; job: Job }) {
+interface Props {
+  project: Project;
+  tab: Category; // the list that Previous and Next go through
+  paper: number;
+  job: Job;
+  layout: Layout;
+  outline: HTMLElement | null; // where to draw the outline
+  changed: () => void;
+}
+
+/** One paper: the PDF, and beside it the introduction with its tools. */
+export function Review({ project, tab, paper: paperId, job, layout, outline, changed }: Props) {
+  const projectId = project.id;
   const name = `${projectId}/${paperId}`;
   const address = `projects/${projectId}/papers/${paperId}`;
-  const { data: project, refresh } = useData<Project>(`projects/${projectId}`);
   const { data, setData, error } = useData<Paper>(address);
   const [chosen, setChosen] = useState<Citation | null>(null);
   const [listing, setListing] = useState(false); // all references instead of the text
   const [draft, setDraft] = useState<string | null>(null);
+  const [split, setSplit] = useState(recall<number>("split") ?? 50); // the share of the PDF, in percent
   const [note, setNote] = useState("");
   const paper = data?.id === paperId ? data : null; // not the previous one while the next is loading
 
@@ -27,7 +42,7 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
 
   useEffect(() => {
     const key = `round:${projectId}/${tab}`;
-    if (project && !recall(key)) remember(key, project.papers.filter((row) => row.category === tab || row.id === paperId).map((row) => row.id));
+    if (!recall(key)) startRound(projectId, tab, project.papers);
   }, [project, projectId, tab, paperId]);
 
   const openList = (on: boolean) => {
@@ -40,6 +55,11 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
     setChosen(citation);
     // after the text and the panel with the details have been drawn
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector("article [aria-pressed=true]")?.scrollIntoView({ block: "center" })));
+  };
+
+  const jump = (paragraph: number) => {
+    openList(false);
+    requestAnimationFrame(() => requestAnimationFrame(() => text.current?.children[paragraph]?.scrollIntoView({ block: "start" })));
   };
 
   const text = useRef<HTMLElement>(null);
@@ -89,7 +109,7 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
 
   // The papers of this list, with those that have left it since the user started, so that a mistake can be corrected
   const round = recall<number[]>(`round:${projectId}/${tab}`) ?? [];
-  const papers = (project?.papers ?? []).filter((row) => row.category === tab || round.includes(row.id) || row.id === paperId);
+  const papers = project.papers.filter((row) => row.category === tab || round.includes(row.id) || row.id === paperId);
   const here = papers.findIndex((row) => row.id === paperId);
   const before = papers[here - 1];
   const after = papers[here + 1];
@@ -100,7 +120,7 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
     try {
       setData(await ask<Paper>(address, "PATCH", body));
       setChosen(null);
-      void refresh();
+      changed();
       return true;
     } catch (problem) {
       setNote((problem as Error).message);
@@ -116,7 +136,7 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
     try {
       const updated = await ask<Paper>(`${address}/citations/${chosen.id}`, "PUT", { entries });
       setData(updated);
-      void refresh();
+      changed();
       const now = updated.sentences.flatMap((sentence) => sentence.citations);
       const next = entries === null ? now[at] : [...now.slice(at + 1), ...now.slice(0, at)].find((citation) => citation.problem);
       if (next) show(next);
@@ -132,75 +152,37 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
   };
 
   return (
-    <main className="review">
-      <div className="row bar">
-        <a href={list}>
-          ← {project?.name}
-        </a>
-        <span className="quiet">
-          {TABS[tab]}: {project?.counts[tab]}
-        </span>
-        {paper && paper.category !== tab && <span className="tag good">Now in {TABS[paper.category]}</span>}
-        <span className="push row">
-          <NextLink label="Previous" href={before && `${list}/${before.id}`} />
-          <NextLink label="Next" href={after && `${list}/${after.id}`} />
-        </span>
-        {paper && paper.review !== "accepted" && paper.flags.length > 0 && (
-          <div className="doubts">
-            {paper.flags.map((flag, i) => <span key={i} className="flag">{flag.message} {flag.code === "unclear" && draft === null && <button className="link" onClick={() => show(unclear[(unclear.indexOf(chosen!) + 1) % unclear.length])}>Show</button>}</span>)}
-          </div>
-        )}
-      </div>
-
+    <main className={`review ${layout}`}>
+      {paper && paper.review !== "accepted" && paper.flags.length > 0 && (
+        <div className="doubts">
+          {paper.flags.map((flag, i) => <span key={i} className="flag">{flag.message} {flag.code === "unclear" && draft === null && <button className="link" onClick={() => show(unclear[(unclear.indexOf(chosen!) + 1) % unclear.length])}>Show</button>}</span>)}
+        </div>
+      )}
+      <div className="sides" style={{ "--split": `${split}%` } as React.CSSProperties}>
       <iframe key={paperId} title="The PDF" src={`/api/${address}/pdf#navpanes=0&view=FitH`} />
-
+      {layout === "both" && <Divider label="Width of the PDF" value={split} least={25} most={75} step={5} from={(x, box) => ((x - box.left) / box.width) * 100} change={(value) => { setSplit(value); remember("split", value); }} />}
       <section className="intro">
         {paper && (
           <>
-            {draft === null && (
-              <div className="tabs views">
-                <button aria-pressed={!listing} onClick={() => openList(false)}>
+            {outline && draft === null && createPortal(<Outline paper={paper} jump={jump} />, outline)}
+            <div className="row tools">
+              <div className="switch" role="group" aria-label="What to show">
+                <button className="plain" aria-pressed={!listing && draft === null} disabled={draft !== null} onClick={() => openList(false)}>
                   Introduction
                 </button>
-                <button aria-pressed={listing} onClick={() => { setChosen(null); openList(true); }}>
+                <button className="plain" aria-pressed={listing} disabled={draft !== null} onClick={() => { setChosen(null); openList(true); }}>
                   References cited <span className="count">{paper.references.filter((entry) => entry.cited).length}</span>
                 </button>
               </div>
-            )}
-            <div className="scroll" key={String(listing)} ref={scroll} onScroll={(event) => !editing && event.target === event.currentTarget && remember("reading", { shown, top: event.currentTarget.scrollTop })}>
-              <h1>{paper.title || paper.file}</h1>
-              {paper.review === "accepted" && <span className="tag good">Checked by you</span>}
-              {paper.review === "excluded" && <span className="tag">Left out</span>}
-              {paper.edited && <span className="tag">Edited</span>}
-              {draft !== null ? (
-                <textarea ref={box} aria-label="Introduction" value={draft} onScroll={keepBox} onSelect={keepBox} onChange={(event) => { setDraft(event.target.value); remember(`draft:${name}`, event.target.value === paper.text ? undefined : event.target.value); }} />
-              ) : listing ? (
-                <AllReferences paper={paper} show={show} />
-              ) : (
-                <article ref={text}>
-                  {paper.sentences.length > 0 ? (
-                    <IntroText sentences={paper.sentences} chosen={chosen} choose={(citation) => setChosen(citation === chosen ? null : citation)} />
-                  ) : (
-                    paper.text.split(/\n{2,}/).map((text, i) => <p key={i}>{text}</p>)
-                  )}
-                  {!paper.text && <p className="quiet">No introduction was found. If the PDF has one, use Edit and paste it here.</p>}
-                </article>
-              )}
-              {draft === null && !listing && paper.removed.length > 0 && (
-                <details>
-                  <summary>Removed from the text ({paper.removed.length})</summary>
-                  <ul>
-                    {paper.removed.map(([reason, line], i) => (
-                      <li key={i}>
-                        <strong>{REASONS[reason] ?? reason.replace(/^./, (first) => first.toUpperCase())}:</strong> {line}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              <span className="row push steps-in-list">
+                <NextLink label="Previous" icon="left" href={before && `${list}/${before.id}`} />
+                <span className="quiet">
+                  {here + 1} of {papers.length}
+                </span>
+                <NextLink label="Next" icon="right" href={after && `${list}/${after.id}`} />
+              </span>
             </div>
-            {chosen && <CitationDetails key={chosen.id} citation={chosen} paper={paper} close={() => setChosen(null)} choose={chooseReferences} />}
-            <div className="actions row">
+            <div className="row tools">
               {draft !== null ? (
                 <>
                   <button className="main" onClick={async () => (await change({ text: draft })) && endEdit()}>
@@ -227,6 +209,7 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
                   {paper.edited && (
                     <button onClick={() => window.confirm("Replace your version with the text that the app extracted?") && change({ original: true })}>Undo my edits</button>
                   )}
+                  {paper.category !== tab && <span className="tag good">Now in {LISTS[paper.category]}</span>}
                   {job.active && job.project === projectId && <span className="quiet">Still being processed</span>}
                 </>
               )}
@@ -236,19 +219,87 @@ export function Review({ project: projectId, tab, paper: paperId, job }: { proje
                 </span>
               )}
             </div>
+            <div className="scroll" key={String(listing)} ref={scroll} onScroll={(event) => !editing && event.target === event.currentTarget && remember("reading", { shown, top: event.currentTarget.scrollTop })}>
+              <h1>{paper.title || paper.file}</h1>
+              {paper.review === "accepted" && <span className="tag good">Checked by you</span>}
+              {paper.review === "excluded" && <span className="tag">Left out</span>}
+              {paper.edited && <span className="tag">Edited</span>}
+              {draft !== null ? (
+                <textarea ref={box} aria-label="Introduction" value={draft} onScroll={keepBox} onSelect={keepBox} onChange={(event) => { setDraft(event.target.value); remember(`draft:${name}`, event.target.value === paper.text ? undefined : event.target.value); }} />
+              ) : listing ? (
+                <AllReferences paper={paper} show={show} />
+              ) : (
+                <article ref={text}>
+                  {paper.sentences.length > 0 ? (
+                    <IntroText sentences={paper.sentences} chosen={chosen} choose={(citation) => setChosen(citation === chosen ? null : citation)} />
+                  ) : (
+                    paper.text.split(/\n{2,}/).map((text, i) => <p key={i}>{text}</p>)
+                  )}
+                  {!paper.text && <p className="quiet">No introduction was found. If the PDF has one, use Edit and paste it here.</p>}
+                </article>
+              )}
+              {draft === null && !listing && paper.removed.length > 0 && (
+                <details className="removed">
+                  <summary>Removed from the text ({paper.removed.length})</summary>
+                  <ul>
+                    {paper.removed.map(([reason, line], i) => (
+                      <li key={i}>
+                        <strong>{REASONS[reason] ?? reason.replace(/^./, (first) => first.toUpperCase())}:</strong> {line}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+            {chosen && <CitationDetails key={chosen.id} citation={chosen} paper={paper} close={() => setChosen(null)} choose={chooseReferences} />}
           </>
         )}
       </section>
+      </div>
     </main>
   );
 }
 
-function NextLink({ label, href }: { label: string; href?: string }) {
+/** The start of each paragraph. A click goes there. */
+function Outline({ paper, jump }: { paper: Paper; jump: (paragraph: number) => void }) {
+  const [open, setOpen] = useState(recall<boolean>("outline") ?? true);
+  const parts = new Map<number, { words: string; unclear: boolean }>();
+  for (const { paragraph, text, citations } of paper.sentences) {
+    const part = parts.get(paragraph) ?? { words: text.replace(/^#+\s+/, "").replace(/\$[^$]*\$/g, "").slice(0, 90), unclear: false };
+    part.unclear ||= citations.some((citation) => citation.problem);
+    parts.set(paragraph, part);
+  }
+  if (parts.size === 0) return null;
+  return (
+    <>
+      <h2>
+        <button className="plain" aria-expanded={open} onClick={() => { setOpen(!open); remember("outline", !open); }}>
+          <Icon name={open ? "down" : "right"} />
+          Outline <span className="count">{parts.size}</span>
+        </button>
+      </h2>
+      {open && (
+        <div className="lists">
+          {[...parts.values()].map(({ words, unclear }, i) => (
+            <button key={i} className="plain paper" onClick={() => jump(i)} title={unclear ? "This paragraph has a citation to check" : undefined}>
+              <span className="name">{words}</span>
+              {unclear && <span className="unsaved" aria-label="A citation to check">●</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function NextLink({ label, icon, href }: { label: string; icon: "left" | "right"; href?: string }) {
   return href ? (
-    <a className="button" href={href}>
-      {label}
+    <a className="button plain" href={href} title={label} aria-label={label}>
+      <Icon name={icon} />
     </a>
   ) : (
-    <button disabled>{label}</button>
+    <button className="plain" disabled aria-label={label}>
+      <Icon name={icon} />
+    </button>
   );
 }

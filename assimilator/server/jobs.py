@@ -57,6 +57,7 @@ class Jobs:
         folder, settings = project.info()["folder"], Settings.load()
         message = "Finished"
         project.set_info(unfinished="1")  # stays if the app is closed during the run
+        project.touch()
         try:
             with open(self.library.path(project_id).with_suffix(".log"), "a", encoding="utf-8") as log:
                 self.extract(
@@ -78,4 +79,5 @@ class Jobs:
         except Exception as error:
             traceback.print_exc()
             self._set(error=f"{type(error).__name__}: {error}")
+        project.touch()
         self._set(active=False, stopping=False, ended=time.time(), message="Stopped" if self._stop.is_set() else message)
