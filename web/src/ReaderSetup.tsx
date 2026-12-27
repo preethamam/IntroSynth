@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, type System, useData } from "./api";
+import { sure } from "./sure";
 
 /** Shows how the installation of the reading tools is going. The app starts it by itself. */
 export function ReaderSetup({ repair = false }: { repair?: boolean }) {
@@ -27,7 +28,7 @@ export function ReaderSetup({ repair = false }: { repair?: boolean }) {
   if (!active && !error && !failed && (system.docling || system.paddle)) {
     return repair ? (
       <div className="row">
-        <button data-tip="Download and install the reading tools again" onClick={() => window.confirm("Download and install the reading tools again? This takes several minutes. Your projects stay as they are.") && send("reader?again=true")}>Repair</button>
+        <button data-tip="Download and install the reading tools again" onClick={async () => { if (await sure("Download and install the reading tools again? This takes several minutes. Your projects stay as they are.", "Repair")) await send("reader?again=true"); }}>Repair</button>
         <span className="quiet">Only if papers can't be read: installs the reading tools again.</span>
         {problem && <span className="error" role="alert">{problem}</span>}
       </div>

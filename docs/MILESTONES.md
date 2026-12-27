@@ -83,7 +83,7 @@ How to use it: [APP.md](APP.md)
 - [x] Write drafts with the chosen model through OpenRouter
 - [x] Add a **Drafts** list above the papers. A draft opens in the editor
 - [x] Remove invented citations and point out copied passages
-- [ ] Try it with a real model (so far tested only with made-up answers)
+- [x] Try it with real models
 - [x] Show the cited paper's PDF beside the draft when a citation is clicked, to check each claim against its source
 - [ ] Keep the versions of each draft, to compare them and go back
 - [ ] Generate 3 to 5 drafts from the papers and the user's prompt, for at most $3 to $5 in total
@@ -94,8 +94,10 @@ How to use it: [APP.md](APP.md)
 - [x] **Very important:** find sentences that copy a source or stay too close to it, have them rewritten and check again
 - [x] **Very important:** test the rewriting with real models (14 introductions: 77 of about 820 sentences were too close to a source, 21 after the rewriting; all citations and numbers kept)
 - [ ] **Very important:** get the sentences that are still too close down to as near to none as possible
-- [ ] **Very important:** write drafts offline and free, without an online model: original sentences with right citations, no copied text. Compare free models that run on the computer: encoder-decoder models for long texts (such as LongT5 and LED), and small open language models. Sentence transformers find the related sentences and check the result (late in this milestone)
-- [ ] Let the user choose on the **New drafts** page who writes: an online model, or a model on this computer. The app downloads the local model by itself, like the readers
+- [ ] **Very important:** write drafts offline and free, without an online model: original sentences with right citations, no copied text. 
+  - [x] Compare free models. The encoder-decoder models for long texts (LED, LongT5, PRIMERA) copied sentences and cited nothing, so they are out. Of eight open language models, only Qwen3.8 27B was good enough: with 15 and 66 papers, 37 of 45 checked citations right, 4 partly, 4 wrong, and no copied sentence left
+  - [ ] A model for ordinary computers, with less than 16 GB of graphics memory. First try: writing part by part, each from only the papers it needs, helps Gemma 4 E4B (12 of 15 citations right, 3 partly, before 8), but its text still repeats itself. It does not help Qwen3.5 9B
+- [x] Let the user choose on the **New drafts** page who writes: an online model, or a model on this computer. The app downloads the local model after one click
 
 ## 6. Edit and export
 

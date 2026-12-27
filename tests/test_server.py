@@ -613,9 +613,16 @@ def test_the_browser_is_used_if_there_is_no_window(monkeypatch):
     assert not thread.is_alive()
 
 
-def test_the_window_chooses_the_folder(client):
-    client.app.state.window = SimpleNamespace(choose_folder=lambda: "C:/Papers")
-    assert client.post("/api/choose-folder").json() == {"available": True, "folder": "C:/Papers"}
+def test_the_folder_chooser(client, folder):
+    (folder / "B").mkdir()
+    (folder / "a").mkdir()
+    (folder / ".git").mkdir()
+    found = client.post("/api/folders", json={"path": f'"{folder}"'}).json()
+    assert [one["name"] for one in found["folders"]] == ["a", "B"] and found["pdfs"] == 3 and found["parent"] == str(folder.parent)
+    assert client.post("/api/folders", json={"path": folder.anchor}).json()["parent"] == ""
+    for wrong in ("", "papers", str(folder / "a.pdf"), str(folder / "gone")):
+        assert client.post("/api/folders", json={"path": wrong}).status_code == 400
+    assert all(os.path.isdir(place["path"]) for place in client.get("/api/places").json())
 
 
 def test_the_app_starts_maximised_and_keeps_the_size_of_the_smaller_window(tmp_path):

@@ -82,14 +82,10 @@ def main():
     app.add_argument("--port", type=int, default=0)
     app.add_argument("--browser", action="store_const", const="browser", dest="show", default="window", help="use the browser instead of the app's own window")
     app.add_argument("--no-window", action="store_const", const="nothing", dest="show", help="only print the address, for tests")
-    commands.add_parser("choose-folder")
     options = parser.parse_args()
     if options.command == "app":
         from .server.run import serve
         return serve(options.port, options.show)
-    if options.command == "choose-folder":
-        from .server.dialog import show
-        return show()
     if not options.folder.is_dir():
         parser.error(f"Folder not found: {options.folder}")
     move_old_folder()

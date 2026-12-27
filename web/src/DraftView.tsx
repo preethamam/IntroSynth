@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ask, type Draft, type DraftRow, type Project, useData, type Work } from "./api";
 import { Divider } from "./Divider";
 import { Formulas, inShort, Reference } from "./IntroText";
+import { sure } from "./sure";
 import { money, recall, remember, useKeptScroll } from "./view";
 import type { Layout } from "./Workspace";
 
@@ -78,8 +79,8 @@ export function DraftView({ project, row, layout, stopping, refresh }: Props) {
     }
     await refresh();
   };
-  const remove = () => {
-    if (window.confirm(`Delete draft ${row.id} forever?`)) void act(async () => { await ask(address, "DELETE"); window.location.hash = `#/project/${project.id}/drafts`; });
+  const remove = async () => {
+    if (await sure(`Delete draft ${row.id} forever?`, "Delete")) void act(async () => { await ask(address, "DELETE"); window.location.hash = `#/project/${project.id}/drafts`; });
   };
   const source = project.papers.find((paper) => paper.id === pdf);
 
@@ -111,10 +112,10 @@ export function DraftView({ project, row, layout, stopping, refresh }: Props) {
               </button>
             </div>
             <span className="quiet" role="status">
-              {writing ? (stopping ? "Stopping…" : row.checking ? "Checking that every sentence is original…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words.toLocaleString()} words. Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}
+              {writing ? (stopping ? "Stopping…" : row.checking ? "Checking that every sentence is original…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words.toLocaleString()} words. ${draft.cost === 0 ? "Written on this computer, free" : `Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}`}
             </span>
             {writing ? (
-              <button className="push" disabled={stopping} data-tip="Stop all drafts of this run. What is written so far is kept and must be paid." onClick={() => act(() => ask("drafts/stop", "POST"))}>
+              <button className="push" disabled={stopping} data-tip="Stop all drafts of this run. What is written so far is kept. An online model must be paid for it." onClick={() => act(() => ask("drafts/stop", "POST"))}>
                 Stop
               </button>
             ) : (

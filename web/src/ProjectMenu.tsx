@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { ask, type Place, type ProjectSummary } from "./api";
 import { Icon } from "./Icon";
+import { sure } from "./sure";
 import { forgetProject } from "./view";
 
 export const MOVED: Record<Place, string> = { "": "Move back to projects", archive: "Archive", trash: "Move to trash" };
@@ -19,7 +20,7 @@ export async function moveAll(projects: ProjectSummary[], place: Place) {
 
 export async function deleteAll(projects: ProjectSummary[]) {
   const names = projects.length === 1 ? `“${projects[0].name}”` : `${projects.length} projects`;
-  if (!window.confirm(`Delete ${names} forever? Your reviews, edits and drafts in it are lost. Your PDF files stay.`)) return null;
+  if (!(await sure(`Delete ${names} forever? Your reviews, edits and drafts in it are lost. Your PDF files stay.`, "Delete forever"))) return null;
   return each(projects, async (project) => {
     await ask(`projects/${project.id}`, "DELETE");
     forgetProject(project.id);

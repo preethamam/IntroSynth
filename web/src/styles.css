@@ -300,3 +300,11 @@ a.button.plain:hover { background: var(--back); }
 .window tbody a { color: inherit; text-decoration: none; -webkit-user-drag: none; }
 .window tbody a::after { content: ""; position: absolute; inset: 0; } /* the whole row opens the paper */
 .window tbody :is(input, button) { position: relative; z-index: 1; }
+.sure p { margin: 0 0 1.1rem; overflow-wrap: anywhere; }
+.folders { width: min(46rem, 92vw); }
+.folders h2 { margin: 0 0 0.9rem; }
+.look { display: grid; grid-template-columns: 11rem 1fr; gap: 0.9rem; height: min(22rem, 50vh); margin: 0.9rem 0 0.6rem; }
+.look :is(nav, ul) { overflow-y: auto; margin: 0; padding: 0.3rem; border: 1px solid var(--line); border-radius: 8px; list-style: none; }
+.look button { display: flex; align-items: center; gap: 0.5rem; width: 100%; border: 0; text-align: left; background: none; font-weight: normal; overflow-wrap: anywhere; }
+.look button:is(:hover, :focus-visible, [aria-current]) { background: var(--tint); }
+.look li.quiet { padding: 0.4rem 0.6rem; }

@@ -4,6 +4,7 @@ import { HelpPage } from "./HelpPage";
 import { Home } from "./Home";
 import { Pane } from "./Pane";
 import { SettingsPage } from "./SettingsPage";
+import { sure } from "./sure";
 import { remember } from "./view";
 import { Workspace } from "./Workspace";
 
@@ -29,7 +30,7 @@ export function App() {
 
   const [closed, setClosed] = useState(false);
   const quit = async () => {
-    if (job.active && !window.confirm("Papers are being processed. Finished papers are kept, and you can continue later. Quit anyway?")) return;
+    if (job.active && !(await sure("Papers are being processed. Finished papers are kept, and you can continue later. Quit anyway?", "Quit"))) return;
     try {
       await ask("quit", "POST");
     } catch {

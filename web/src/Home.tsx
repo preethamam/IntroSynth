@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ask, type Job, type Place, type ProjectSummary } from "./api";
+import { FolderPicker } from "./FolderPicker";
 import { deleteAll, MOVED, moveAll, ProjectMenu, targets } from "./ProjectMenu";
 import { ReaderSetup } from "./ReaderSetup";
 import { recall, remember, useKeptScroll } from "./view";
@@ -194,19 +195,6 @@ function NewProject({ cancel }: { cancel?: () => void }) {
     if (!name) setName(path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "");
   };
 
-  const choose = async () => {
-    setChoosing(true);
-    setNote("");
-    try {
-      const answer = await ask<{ available: boolean; folder: string }>("choose-folder", "POST");
-      if (!answer.available) setNote("The folder window can't be shown on this computer. Type or paste the path instead.");
-      else if (answer.folder) use(answer.folder);
-    } catch (problem) {
-      setNote((problem as Error).message);
-    }
-    setChoosing(false);
-  };
-
   const create = async (event: FormEvent) => {
     event.preventDefault();
     try {
@@ -218,13 +206,15 @@ function NewProject({ cancel }: { cancel?: () => void }) {
   };
 
   return (
+    <>
+    {choosing && <FolderPicker title="Choose the folder with your PDFs" start={folder} done={(chosen) => { setChoosing(false); if (chosen) use(chosen); }} />}
     <form className="panel" onSubmit={create}>
       <label>
         Folder with the PDFs
         <span className="row">
           <input className="grow" value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="Choose a folder, or paste its path" data-tip="The folder with your PDF files" aria-describedby="folder-hint" required />
-          <button type="button" onClick={choose} disabled={choosing} data-tip="Look for the folder on this computer">
-            {choosing ? "Choosing…" : "Choose folder"}
+          <button type="button" onClick={() => setChoosing(true)} data-tip="Look for the folder on this computer">
+            Choose folder
           </button>
         </span>
       </label>
@@ -248,5 +238,6 @@ function NewProject({ cancel }: { cancel?: () => void }) {
         )}
       </div>
     </form>
+    </>
   );
 }

@@ -87,7 +87,7 @@ These rules apply to every draft and every version of it, whether an online mode
 - Produce 3 to 5 versions per run, with an adjustable length (default 1,500 to 2,500 words).
 - Write coherent, natural academic prose that matches the style of the author's five or samples published papers.
 - Offer an offline mode that needs no online model, no API key and no payment, and sends nothing over the internet. It uses only free, open-source tools, such as classical language processing or a small open model on the user's computer. It must write original sentences with right citations, like the online models. It must not put together sentences copied from the papers.
-- The user chooses in the app who writes: an online model, or a model on this computer. The local model must read long texts, is downloaded automatically like the readers, and is chosen by a test on real papers. Candidates: encoder-decoder models such as LongT5 and LED, and small open language models. Sentence transformers help to find and check sentences; they and BERT cannot write text themselves.
+- The user chooses in the app who writes: an online model, or a model on this computer. The local model must read long texts, is downloaded by the app after one click, and is chosen by a test on real papers. The test left Qwen3.8 27B; encoder-decoder models such as LongT5 and LED copied sentences and cited nothing. Sentence transformers help to find and check sentences; they and BERT cannot write text themselves.
 - Let the user edit drafts. Save the edits and take them into account in later generations.
 - Process several folders in one run.
 

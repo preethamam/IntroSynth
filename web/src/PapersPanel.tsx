@@ -43,7 +43,7 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
           <Icon name="close" />
         </button>
       </div>
-      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" && !draft ? "page" : undefined} data-tip="Let a model write introductions from your papers. You see the cost before you start.">
+      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" && !draft ? "page" : undefined} data-tip="Let a model write introductions from your papers. You see the cost before you start, or use a free model on this computer.">
         New drafts
       </a>
       <input type="search" placeholder="Search titles" aria-label="Search titles" data-tip="Show only papers with these words in the title or file name" value={search} onChange={(event) => { setSearch(event.target.value); remember(`search:${id}`, event.target.value || undefined); }} />

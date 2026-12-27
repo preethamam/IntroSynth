@@ -123,10 +123,6 @@ class AppWindow:
             self._leaving = True
             threading.Thread(target=self._leave, daemon=True).start()
 
-    def choose_folder(self):
-        chosen = self._window.create_file_dialog(self._webview.FileDialog.FOLDER)
-        return chosen[0] if chosen else ""
-
     def set_theme(self, theme):
         """Colour the title bar and the PDF viewer: light, dark, or "" to follow the computer."""
         if sys.platform != "win32":
@@ -158,9 +154,20 @@ class AppWindow:
         if self._leaving == "now":
             return True
         question = None if self._leaving else self._busy()
-        if question is None or self._window.create_confirmation_dialog(APP, question):
+        if question is None:
             self.close()
+        else:
+            threading.Thread(target=self._ask, args=(question,), daemon=True).start()
         return False  # it closes a moment later, when the page has saved where the user was
+
+    def _ask(self, question):
+        """The page asks in the app's own colours. If it doesn't answer, a window of the operating system asks."""
+        shown = []
+        asking = threading.Thread(target=lambda: shown.append(self._window.evaluate_js(f"window.askToClose ? window.askToClose({json.dumps(question)}) : false")), daemon=True)
+        asking.start()
+        asking.join(3)
+        if shown != [True] and self._window.create_confirmation_dialog(APP, question):
+            self.close()
 
     def _leave(self):
         try:

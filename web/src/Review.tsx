@@ -5,6 +5,7 @@ import { Divider } from "./Divider";
 import { Icon } from "./Icon";
 import { AllReferences, CitationDetails, IntroText, tipFor } from "./IntroText";
 import { type Place, placeInBox, placeInText, showInBox, showInText } from "./place";
+import { sure } from "./sure";
 import { recall, remember, startRound } from "./view";
 import type { Layout } from "./Workspace";
 
@@ -146,7 +147,7 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
     }
   };
   const decide = async (review: Paper["review"]) => {
-    if (review === "accepted" && unclear.length > 0 && !window.confirm(`Citations still to check: ${unclear.length}. Accept the paper anyway?`)) return;
+    if (review === "accepted" && unclear.length > 0 && !(await sure(`Citations still to check: ${unclear.length}. Accept the paper anyway?`, "Accept"))) return;
     if (!(await change({ review }))) return;
     if (review !== "") window.location.hash = open.length ? `${list}/${open[0].id}` : list;
   };
@@ -207,7 +208,7 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
                     <button onClick={() => decide("excluded")} data-tip="Don't use this paper for drafts. You can bring it back later.">Leave out</button>
                   )}
                   {paper.edited && (
-                    <button data-tip="Go back to the text that the app extracted" onClick={() => window.confirm("Replace your version with the text that the app extracted?") && change({ original: true })}>Undo my edits</button>
+                    <button data-tip="Go back to the text that the app extracted" onClick={async () => { if (await sure("Replace your version with the text that the app extracted?", "Replace")) await change({ original: true }); }}>Undo my edits</button>
                   )}
                   {paper.category !== tab && <span className="tag good">Now in {LISTS[paper.category]}</span>}
                   {job.active && job.project === projectId && <span className="quiet">Still being processed</span>}

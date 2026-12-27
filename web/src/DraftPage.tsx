@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, type DraftList, type Project, useData } from "./api";
 import { Icon } from "./Icon";
+import { lack, LocalModels, useLocalModels } from "./LocalModels";
 import { money, recall, remember, useKeptScroll } from "./view";
 
 interface Model {
@@ -20,6 +21,7 @@ interface Model {
 const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source (at most)" };
 
 interface Options {
+  where: "online" | "local"; // who writes
   model: string;
   prompt: string;
   drafts: number;
@@ -57,8 +59,9 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   const box = useRef<HTMLElement>(null);
   const { id } = project;
   useKeptScroll(`scroll:${id}/drafts`, true, box);
+  const here = useLocalModels();
   const { data: key } = useData<{ saved: boolean }>("openrouter/key");
-  const [options, setOptions] = useState<Options>({ model: "", prompt: PROMPT, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const [options, setOptions] = useState<Options>({ where: "online", model: "", prompt: PROMPT, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [note, setNote] = useState("");
   const [sort, setSort] = useState<Sort>(recall("models:sort") ?? { by: "quality", down: true });
@@ -67,11 +70,13 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   const [sending, setSending] = useState(false);
   const [refused, setRefused] = useState("");
 
+  const local = options.where === "local";
   const models = estimate?.models ?? [];
   const usable = models.filter((one) => one.fits);
   // Until the user chooses: the best model within the limit
   const suggested = usable.find((one) => one.cost <= estimate!.limit) ?? usable.at(-1);
-  const model = models.find((one) => one.id === options.model) ?? suggested;
+  const model = (local ? models[0] : models.find((one) => one.id === options.model)) ?? suggested;
+  const file = here.data?.models.find((one) => model?.id === `local/${one.id}`); // of the model on this computer
   const rows = models.filter((one) => one.first || one === model || level === 2 || (level === 1 && one.frontier)).sort((a, b) => ORDER[sort.by](a, b) * (sort.down ? -1 : 1));
 
   const change = (part: Partial<Options>) => {
@@ -85,7 +90,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
     if (ready === 0) return;
     let current = true; // a later change makes this answer worthless
     const timer = setTimeout(() => {
-      ask<Estimate>(`projects/${id}/estimate`, "POST", { prompt: options.prompt, drafts: options.drafts, words: options.words }).then(
+      ask<Estimate>(`projects/${id}/estimate`, "POST", { prompt: options.prompt, drafts: options.drafts, words: options.words, where: options.where }).then(
         (answer) => { if (current) { setEstimate(answer); setNote(""); } },
         (problem: Error) => { if (current) { setEstimate(null); setNote(problem.message); } },
       );
@@ -94,7 +99,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
       current = false;
       clearTimeout(timer);
     };
-  }, [id, options.prompt, options.drafts, options.words, ready, again]);
+  }, [id, options.prompt, options.drafts, options.words, options.where, ready, again, here.data?.memory]);
 
   const write = async () => {
     setSending(true);
@@ -115,10 +120,11 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
     remember("models:shown", next);
   };
   const drafts = options.drafts === 1 ? "1 draft" : `${options.drafts} drafts`;
-  const obstacle = !key?.saved
+  const obstacle = !local && !key?.saved
     ? "Add an OpenRouter key in the settings first"
+    : local && !(here.data && file?.downloaded && !lack(here.data, file)) ? "The model is not ready on this computer"
     : list?.busy ? "Drafts are being written. Wait until they are finished."
-    : model && !model.fits ? "This is too much text for this model"
+    : model && !model.fits ? (local ? "This is too much text for the graphics memory of this computer" : "This is too much text for this model")
     : model && estimate && model.cost > estimate.limit ? "This costs more than your limit"
     : "";
   const heading = (by: Sort["by"], title: string, hint: string, number = false) => (
@@ -141,7 +147,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   return (
     <main className="page" ref={box}>
       <h2 className="first">New drafts</h2>
-      <p className="quiet">A model on the internet writes introductions from the papers in your list “Ready”. Nothing is sent or paid until you press the button at the end of this page.</p>
+      <p className="quiet">A model writes introductions from the papers in your list “Ready”, online or on this computer. Nothing is sent or paid until you press the button at the end of this page.</p>
       {ready === 0 && <p className="notice warn">No paper is ready yet. Read and review your papers first.</p>}
       <section className="panel draft">
         <label>
@@ -163,14 +169,43 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
             </select>
           </label>
         </div>
-        <p className="quiet" id="size-hint">Several drafts let you compare and choose. The length is a goal; a draft can be shorter or longer. More drafts and longer ones cost more.</p>
+        <p className="quiet" id="size-hint">Several drafts let you compare and choose. The length is a goal; a draft can be shorter or longer. {local ? "More drafts and longer ones take more time." : "More drafts and longer ones cost more."}</p>
         {note && (
           <p className="notice bad" role="alert">
             {note} <button className="link" data-tip="Ask for the models and prices again" onClick={() => setAgain(again + 1)}>Try again</button>
           </p>
         )}
       </section>
-      {estimate && ready > 0 && (
+      <section className="panel">
+        <h2>Who writes?</h2>
+        <div className="row">
+          <div className="switch" role="group" aria-label="Who writes?">
+            {(["online", "local"] as const).map((where) => (
+              <button
+                key={where}
+                type="button"
+                className="plain"
+                aria-pressed={options.where === where}
+                aria-describedby="where-hint"
+                data-tip={where === "online" ? "A model on the internet, which you pay for each draft" : "A free model that runs on your graphics card and sends nothing"}
+                onClick={() => {
+                  if (where === options.where) return;
+                  setEstimate(null); // it is about the other models
+                  setNote("");
+                  change({ where });
+                }}
+              >
+                {where === "online" ? "Online model" : "Model on this computer"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="quiet" id="where-hint">
+          {local ? "Free, and your text stays on this computer. It needs a strong graphics card and takes longer than most online models." : "A choice of many models, for any computer. You pay for each draft, and the introductions of your papers are sent to the company that runs the model."}
+        </p>
+        {local && <LocalModels found={here} />}
+      </section>
+      {estimate && !local && ready > 0 && (
         <section className="panel">
           <h2>Model</h2>
           <p className="quiet">
@@ -222,7 +257,23 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           </div>
         </section>
       )}
-      {estimate && model && ready > 0 && (
+      {estimate && model && local && ready > 0 && (
+        <section className="panel" aria-live="polite">
+          <h2>Total cost: nothing</h2>
+          <p>
+            {model.name} reads {estimate.papers === 1 ? "1 paper" : `${estimate.papers} papers`} and writes {drafts} on this computer. Each draft takes several minutes. If your graphics cards have room, several drafts are written at the same time.
+          </p>
+          <p className="quiet">Nothing is sent over the internet. You can use the app meanwhile, but other programs that need the graphics card may be slow.</p>
+          {!model.fits && <p className="notice bad">This is too much text for the graphics memory of this computer. Leave out some papers, or choose an online model.</p>}
+          {estimate.to_review > 0 && <p className="notice warn">Papers still to review: {estimate.to_review}. They are not used.</p>}
+          {list?.busy && <p className="notice warn">Drafts are being written. You can start new ones when they are finished.</p>}
+          {refused && <p className="notice bad" role="alert">{refused}</p>}
+          <button className="main" data-tip={obstacle || "Start the model on this computer and let it write"} onClick={write} disabled={sending || !list || obstacle !== ""}>
+            Write {drafts} on this computer
+          </button>
+        </section>
+      )}
+      {estimate && model && !local && ready > 0 && (
         <section className="panel" aria-live="polite">
           <h2>Total cost: about {money(model.cost)}</h2>
           <p>

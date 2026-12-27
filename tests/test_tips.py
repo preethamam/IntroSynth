@@ -27,3 +27,8 @@ def test_every_control_has_a_tooltip(page):
 def test_no_plain_browser_tooltips(page):
     tags = re.findall(r"<[a-z]\w*[^<]*?\stitle=", page.read_text(encoding="utf-8"))
     assert [tag for tag in tags if not tag.startswith("<iframe")] == []
+
+
+@pytest.mark.parametrize("page", sorted(PAGES[0].parent.glob("*.ts*")), ids=lambda page: page.name)
+def test_questions_have_the_colours_of_the_app(page):
+    assert re.findall(r"\b(?:window\.)?(?:confirm|alert|prompt)\(", page.read_text(encoding="utf-8")) == []

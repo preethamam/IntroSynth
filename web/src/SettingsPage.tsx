@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { ask, type Preferences, type System, useData } from "./api";
 import { KeySettings } from "./KeySettings";
+import { LocalModels, useLocalModels } from "./LocalModels";
 import { ReaderSetup } from "./ReaderSetup";
 
 export function SettingsPage() {
   const { data: system, setData, error } = useData<System>("system");
+  const here = useLocalModels();
   const [form, setForm] = useState<Preferences | null>(null);
   const [note, setNote] = useState("");
   const [failed, setFailed] = useState(false);
@@ -56,7 +58,7 @@ export function SettingsPage() {
         <p className="quiet" id="cpu-hint">How much of your processor the app may use while it reads papers. Lower it if the computer becomes slow.</p>
         <fieldset>
           <legend>Graphics cards</legend>
-          {system.gpus.length > 0 && <p className="quiet below">Ticked cards help to read the papers. Untick a card that you need for other programs.</p>}
+          {system.gpus.length > 0 && <p className="quiet below">Ticked cards help to read the papers, and run the model on this computer. Untick a card that you need for other programs.</p>}
           {system.gpus.length === 0 && <p className="quiet below">No NVIDIA graphics card was found, so the processor does the work.</p>}
           {system.gpus.map((gpu) => (
             <label key={gpu.number} className="check">
@@ -83,6 +85,11 @@ export function SettingsPage() {
       </form>
       <h2>Online models</h2>
       <KeySettings />
+      <h2>Model on this computer</h2>
+      <section className="panel">
+        <p className="quiet">Writes drafts free and without the internet. It needs a strong graphics card. You choose it on the New drafts page of a project.</p>
+        <LocalModels found={here} />
+      </section>
       <h2>Reading tools</h2>
       <p className="quiet">These programs read your PDFs on this computer. The app installs them by itself.</p>
       <ReaderSetup repair />

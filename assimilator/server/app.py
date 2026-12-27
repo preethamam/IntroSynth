@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ..drafting.local import Downloads
 from ..drafting.runs import DraftRuns
 from ..engine import find_papers
 from ..readers.setup import ReaderSetup
@@ -32,6 +33,10 @@ HOSTS = ("127.0.0.1", "localhost")
 class NewProject(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     folder: str
+
+
+class Folder(BaseModel):
+    path: str = Field(max_length=2000)
 
 
 class ProjectChange(BaseModel):
@@ -111,6 +116,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
     jobs = jobs or Jobs(library)
     app.state.jobs = jobs
     drafts = app.state.drafts = drafts or DraftRuns()
+    downloads = app.state.downloads = Downloads()
     app.state.quit = lambda: None  # set by run.py
     app.state.window = None  # the app's own window, if it has one; set by run.py
     setup = app.state.setup = ReaderSetup()
@@ -238,10 +244,20 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
         jobs.stop()
         return jobs.state()
 
-    @app.post("/api/choose-folder")
-    def choose_folder():
-        folder = app.state.window.choose_folder() if app.state.window else dialog.choose_folder()
-        return {"available": folder is not None, "folder": folder or ""}
+    @app.get("/api/places")
+    def places():
+        return dialog.places()
+
+    @app.post("/api/folders")
+    def folders(wanted: Folder):
+        """What the folder chooser shows."""
+        path = Path(wanted.path.strip().strip('"'))
+        if not path.is_absolute():
+            raise HTTPException(400, "This folder was not found.")
+        try:
+            return dialog.look_into(path)
+        except (OSError, ValueError):
+            raise HTTPException(400, "This folder was not found, or it can't be opened.") from None
 
     @app.get("/api/projects")
     def projects():
@@ -364,7 +380,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
             raise HTTPException(404, "The PDF was not found. Was it moved or renamed?")
         return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
 
-    app.include_router(draft_routes(project_of, summary, drafts, models))
+    app.include_router(draft_routes(project_of, summary, drafts, downloads, models))
 
     if STATIC.is_dir():
         @app.get("/")

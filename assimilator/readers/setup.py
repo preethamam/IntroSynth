@@ -3,7 +3,6 @@
 They take many GB, so they are not part of the installer. Every reader has to read a test page before it counts as
 ready. uv, a small program that comes with the app, gets Python and the packages; the other files are in downloads.json.
 """
-import hashlib
 import json
 import os
 import shutil
@@ -11,12 +10,11 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ..download import DownloadError, download
 from ..settings import (CAN_INSTALL_PADDLE, RECIPES, SOURCE, WORKER_MB, Settings, _ask_nvidia, mark_ready, model_folders, reader_folder, reader_python, recipe,
                         unmark_ready)
 
@@ -220,42 +218,10 @@ class ReaderSetup:
         self._call(name, "Downloading the models and reading a test page", [python, "-m", "assimilator.readers.worker", name, *options], extra, given=page, wanted="Cracks")
 
     def _download(self, file, target):
-        """Download one file, continue it after an interruption, and check that it is complete."""
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if target.is_file() and _sha256(target) == file["sha256"]:
-            return
-        part = target.with_name(target.name + ".part")
-        problem = None
-        for number in range(TRIES * 2):
-            if number and self._stop.wait(2 * number) or self._stop.is_set():
-                raise SetupError("Stopped")
-            try:
-                self._fetch(file["url"], part)
-                if _sha256(part) == file["sha256"]:
-                    part.replace(target)
-                    return
-                part.unlink()
-                problem = "the file arrived damaged"
-            except OSError as error:  # also every network error
-                problem = error
-        raise SetupError(f"A download from {file['url'].split('/')[2]} did not work: {problem}")
-
-    def _fetch(self, url, part):
-        done = part.stat().st_size if part.is_file() else 0
-        request = urllib.request.Request(url, headers={"User-Agent": "IntroSynth", **({"Range": f"bytes={done}-"} if done else {})})
         try:
-            answer = urllib.request.urlopen(request, timeout=60)
-        except urllib.error.HTTPError as error:
-            if error.code == 416:  # everything is there already
-                return
-            raise
-        with answer, open(part, "ab" if answer.status == 206 else "wb") as file:
-            while block := answer.read(2**20):
-                if self._stop.is_set():
-                    raise SetupError("Stopped")
-                file.write(block)
-            if answer.length:  # bytes that were announced but did not arrive
-                raise OSError("the connection was interrupted")
+            download(file, target, self._stop)
+        except DownloadError as problem:
+            raise SetupError(str(problem)) from None
 
     def _call(self, name, step, command, extra=None, **options):
         """Run one step, again if it fails."""
@@ -304,11 +270,6 @@ def _copy_runtime(name, target):
     for file in {path.name.lower(): path for path in python_folder(name).glob("**/*140*.dll") if "site-packages" not in path.parts}.values():
         if not (target / file.name).exists():
             shutil.copyfile(file, target / file.name)
-
-
-def _sha256(path):
-    with open(path, "rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def _kill(process):

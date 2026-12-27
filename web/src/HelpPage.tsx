@@ -83,9 +83,10 @@ const TOPICS: Topic[] = [
     hint: "Let a model write introductions from your papers",
     title: "Write drafts",
     text: [
-      "A model on the internet writes the drafts, and you pay the company OpenRouter for it. You need an OpenRouter key, which you enter once on the **Settings** page.",
-      ["Press **New drafts**, above the list of papers.", "Describe your topic, your contributions, and what to stress or leave out.", "Choose the number of drafts, their length and a model. The app shows what they will cost.", "Press **Write**. Nothing is sent or paid before that."],
-      "Only papers in the list **Ready** are used. The drafts appear in the list **Drafts**, and you can read them while they are being written. **Stop** ends the run; what is written so far is kept and must be paid.",
+      "You choose who writes:",
+      ["**Online model:** a choice of many models, for any computer. You pay the company OpenRouter for each draft and need an OpenRouter key, which you enter once on the **Settings** page.", "**Model on this computer:** free, and nothing is sent. It needs NVIDIA graphics cards with about 20 GB of memory together, and one large download of 17 GB."],
+      ["Press **New drafts**, above the list of papers.", "Describe your topic, your contributions, and what to stress or leave out.", "Choose the number of drafts and their length.", "Choose who writes. For online models, the app shows what the drafts will cost. For the model on this computer, press **Download** the first time.", "Press **Write**. Nothing is sent or paid before that."],
+      "Only papers in the list **Ready** are used. The drafts appear in the list **Drafts**, and you can read them while they are being written. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.",
     ],
   },
   {
@@ -119,7 +120,7 @@ const TOPICS: Topic[] = [
     title: "Settings and look",
     text: [
       "On the **Settings** page:",
-      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher. All amounts in the app are in US dollars.", "**OpenRouter key:** needed only to write drafts. The app keeps it in the password store of your computer."],
+      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher. All amounts in the app are in US dollars.", "**OpenRouter key:** needed only for online models. The app keeps it in the password store of your computer.", "**Model on this computer:** download or delete it. Before the download, you can choose a folder on a drive with more space. Uninstalling the app does not delete a model in such a folder, so delete it here first."],
       "The buttons with the sun, the screen and the moon, at the bottom of the left pane, switch between light, dark and the same as the computer. The button at the top of the pane makes it narrow or wide.",
     ],
     go: ["#/settings", "Go to Settings"],
@@ -129,7 +130,7 @@ const TOPICS: Topic[] = [
     hint: "What to do when something goes wrong",
     title: "Solve a problem",
     text: [
-      ["**The installation was stopped or failed:** check your internet connection and that 17 GB of disk space are free. Then press **Try again** on the All projects page. It continues where it stopped.", "**Papers can't be read any more:** press **Repair** on the Settings page. Your projects stay as they are.", "**The folder was not found:** move the folder with the PDFs back to its old place, or give it its old name.", "**Reference details could not be looked up:** check your internet connection, then press **Continue**.", "**You closed the app by accident:** start it again. It opens where you were, also with changes that you had not saved yet."],
+      ["**The installation was stopped or failed:** check your internet connection and that 17 GB of disk space are free. Then press **Try again** on the All projects page. It continues where it stopped.", "**Papers can't be read any more:** press **Repair** on the Settings page. Your projects stay as they are.", "**The folder was not found:** move the folder with the PDFs back to its old place, or give it its old name.", "**Reference details could not be looked up:** check your internet connection, then press **Continue**.", "**The model on this computer does not start:** close other programs that use the graphics card, and wait until your papers are read. Then try again.", "**You closed the app by accident:** start it again. It opens where you were, also with changes that you had not saved yet."],
     ],
     go: ["#/settings", "Go to Settings"],
   },
@@ -140,7 +141,7 @@ const TOPICS: Topic[] = [
     text: [
       "Your projects and settings are kept on this computer. Your PDFs are never uploaded.",
       "To look up the references, the app sends details from the papers' reference lists, such as titles and authors, to the free services Crossref, arXiv and OpenAlex. Your email address is sent only to Crossref, and only if you enter it in the settings.",
-      "When you press **Write**, the introductions of the papers that are ready, their reference details and your request go to OpenRouter and to the company that runs the model. The app uses only companies that say they do not collect this data.",
+      "With the model on this computer, nothing of your drafts is sent. With an online model, when you press **Write**, the introductions of the papers that are ready, their reference details and your request go to OpenRouter and to the company that runs the model. The app uses only companies that say they do not collect this data.",
     ],
   },
 ];

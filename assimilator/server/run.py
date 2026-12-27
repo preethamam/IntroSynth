@@ -81,6 +81,7 @@ def serve(port=0, show="window"):
             app.state.setup.stop()
             app.state.jobs.stop()
             app.state.drafts.stop()
+            app.state.downloads.stop()
             app.state.drafts.wait(10)
             app.state.jobs.wait(20)  # finished papers are saved; the readers end with this process
 
@@ -91,7 +92,9 @@ def run_in_window(app, server, listener, address):
         if app.state.jobs.state().get("active"):
             return "Papers are being processed. Finished papers are kept, and you can continue later. Close anyway?"
         if app.state.drafts.active():
-            return "Drafts are being written. If you close the app now, they stay unfinished, but what is written so far must be paid. Close anyway?"
+            return "Drafts are being written. If you close the app now, they stay unfinished, but what an online model has written so far must be paid. Close anyway?"
+        if app.state.downloads.active():
+            return "A model for drafts is still being downloaded. You can continue the download later. Close anyway?"
         if app.state.setup.state()["active"]:
             return "The reading tools are still being installed. The installation continues the next time you start the app. Close anyway?"
         return None
