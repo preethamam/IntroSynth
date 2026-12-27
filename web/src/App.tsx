@@ -26,6 +26,17 @@ export function App() {
   const [job, setJob] = useState<Job>({});
   const [lost, setLost] = useState("");
 
+  const [closed, setClosed] = useState(false);
+  const quit = async () => {
+    if (job.active && !window.confirm("Papers are being processed. Finished papers are kept, and you can continue later. Quit anyway?")) return;
+    try {
+      await ask("quit", "POST");
+    } catch {
+      // it was closed already
+    }
+    setClosed(true);
+  };
+
   const refreshJob = useCallback(async () => {
     try {
       setJob(await ask<Job>("job"));
@@ -36,10 +47,13 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (closed) return;
     void refreshJob();
     const timer = setInterval(refreshJob, 1000);
     return () => clearInterval(timer);
-  }, [refreshJob]);
+  }, [refreshJob, closed]);
+
+  if (closed) return <main className="page"><h1>The app is closed</h1><p>You can close this tab. Start the app again to continue where you stopped.</p></main>;
 
   let content = <Home job={job} />;
   if (page === "settings") {
@@ -54,12 +68,16 @@ export function App() {
     <>
       <header className="top">
         <a className="brand" href="#/">
-          <img src="/icon.svg" alt="" width="24" height="24" /> Assimilator
+          <img src="/icon.svg" alt="" width="24" height="24" /> IntroSynth
         </a>
+        <span className="tagline">Cited introductions from your research papers</span>
         {job.active && job.project !== project && <a href={`#/project/${job.project}`}>A project is being processed</a>}
         <a className="push" href="#/settings">
           Settings
         </a>
+        <button className="link" onClick={quit}>
+          Quit
+        </button>
       </header>
       {lost && (
         <p className="notice bad" role="alert">

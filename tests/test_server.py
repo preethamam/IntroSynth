@@ -1,5 +1,10 @@
+import re
 import sqlite3
+import subprocess
+import sys
 import threading
+import time
+import urllib.request
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +18,8 @@ from assimilator.references.lookup import Lookup, Service
 from assimilator.server.app import create_app
 from assimilator.server.jobs import Jobs
 from assimilator.server.library import Library
-from assimilator.settings import Settings
+from assimilator.server.run import running, running_file, serve
+from assimilator.settings import Settings, reader_python
 from assimilator.store import Project
 
 from fake import BODY, FakeClient, make_pdf, paper_markdown
@@ -24,6 +30,7 @@ HOME = "http://127.0.0.1:5000"
 @pytest.fixture(autouse=True)
 def settings(tmp_path, monkeypatch):
     monkeypatch.setenv("ASSIMILATOR_SETTINGS", str(tmp_path / "settings.json"))
+    monkeypatch.setattr(Settings, "has_docling", lambda self: True)
     monkeypatch.setattr("assimilator.settings._ask_nvidia", lambda field: [("0", "Card"), ("1", "Card")] if field == "name" else [("0", "9000"), ("1", "20000")])
 
 
@@ -322,3 +329,64 @@ def test_a_project_of_version_2_gets_titles(tmp_path):
     with Project(path) as project:
         paper = project.overview()[0]
         assert (paper["title"], paper["review"], project.info()) == ("Finding cracks in concrete walls", "", {})
+
+
+# The installed app
+
+def test_papers_need_a_reading_tool(client, folder, monkeypatch):
+    monkeypatch.setattr(Settings, "has_docling", lambda self: False)
+    made = client.post("/api/projects", json={"name": "A", "folder": str(folder)}).json()["id"]
+    answer = client.post(f"/api/projects/{made}/run", json={})
+    assert answer.status_code == 409 and "not installed" in answer.json()["detail"]
+
+
+def install(client, monkeypatch, program):
+    """Run the setup with a small Python program in the place of every step."""
+    monkeypatch.setattr("assimilator.readers.setup.find_uv", lambda: "uv")
+    monkeypatch.setattr("assimilator.readers.setup.FREE_GB", 0)
+    real = subprocess.Popen
+    monkeypatch.setattr("assimilator.readers.setup.subprocess.Popen", lambda command, **options: real([sys.executable, "-c", program], **options))
+    assert client.post("/api/reader").json()["active"]
+    client.app.state.setup.wait(30)
+    return client.get("/api/system").json()["setup"]
+
+
+def test_the_reading_tool_is_installed(client, monkeypatch, tmp_path):
+    state = install(client, monkeypatch, """print('{"markdown": "Text"}')""")
+    assert (state["active"], state["error"], state["message"]) == (False, "", "Ready")
+    assert (tmp_path / "reader" / "ready.txt").is_file()
+    assert Settings.load().docling_python == str(reader_python())
+
+
+def test_a_failed_installation_is_explained(client, monkeypatch, tmp_path):
+    state = install(client, monkeypatch, "import sys; sys.exit('No connection')")
+    assert (tmp_path / "reader" / "setup.log").read_text().count("No connection") == 3  # it tried again
+    assert "No connection" in state["error"] and not (tmp_path / "reader" / "ready.txt").exists()
+
+
+def test_a_reading_tool_that_can_not_read_is_not_ready(client, monkeypatch, tmp_path):
+    state = install(client, monkeypatch, """print('{"error": "A model is broken"}')""")
+    assert "reading models" in state["error"] and not (tmp_path / "reader" / "ready.txt").exists()
+
+
+def test_quit(client):
+    closed = []
+    client.app.state.quit = lambda: closed.append(True)
+    assert client.post("/api/quit").status_code == 200 and closed
+
+
+def test_a_second_start_finds_the_running_app(tmp_path):
+    assert running() is None
+    running_file().write_text('{"port": 1, "key": "x"}')  # left behind by a crash
+    assert running() is None
+    thread = threading.Thread(target=serve, args=(0, False), daemon=True)
+    thread.start()
+    for _ in range(100):
+        if address := running():
+            break
+        time.sleep(0.05)
+    port, key = re.fullmatch(r"http://127.0.0.1:(\d+)/\?key=(.+)", address).groups()
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/api/quit", method="POST", headers={"Cookie": f"assimilator={key}"})
+    urllib.request.urlopen(request, timeout=5).read()
+    thread.join(20)
+    assert not thread.is_alive() and not running_file().exists()

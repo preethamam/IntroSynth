@@ -171,7 +171,7 @@ def _run_workers(reader, papers, places, settings, log, stop, finish, make_clien
                         extract_one(client, reader, path, result)
                         break
                     except ReaderError as error:
-                        result.flags = [Flag("reader_error", f"{reader.title} could not read this paper: {error}")]
+                        result.flags = [Flag("reader_error", f"{reader.title} could not read this paper: {str(error)[:300]}")]
                         if isinstance(error, ReaderStopped):
                             if client:
                                 client.kill()

@@ -1,4 +1,4 @@
-# Requirements: Papers Introduction Assimilator v2
+# Requirements: IntroSynth v2
 
 ## 1. Goal
 

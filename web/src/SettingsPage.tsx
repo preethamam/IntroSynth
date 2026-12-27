@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { ask, type Preferences, type System, useData } from "./api";
+import { ReaderSetup } from "./ReaderSetup";
 
 export function SettingsPage() {
   const { data: system, setData, error } = useData<System>("system");
@@ -69,6 +70,7 @@ export function SettingsPage() {
         </div>
       </form>
       <h2>Reading tools</h2>
+      <ReaderSetup />
       <ul>
         <li>PaddleOCR-VL (more accurate): {system.paddle ? "ready" : "not set up"}</li>
         <li>Docling (faster): {system.docling ? "ready" : "not set up"}</li>

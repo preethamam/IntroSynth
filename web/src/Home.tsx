@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ask, type Job, type ProjectSummary, useData } from "./api";
+import { ReaderSetup } from "./ReaderSetup";
 import { useKeptScroll } from "./view";
 
 export function Home({ job }: { job: Job }) {
@@ -11,6 +12,7 @@ export function Home({ job }: { job: Job }) {
   const showForm = adding || projects.length === 0;
   return (
     <main className="page">
+      <ReaderSetup />
       <div className="row">
         <h1>Projects</h1>
         {!showForm && (

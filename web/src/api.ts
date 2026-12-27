@@ -119,6 +119,7 @@ export interface System {
   threads: number;
   docling: boolean;
   paddle: boolean;
+  setup: { active: boolean; message: string; error: string; seconds: number }; // the download of the reading tool
   preferences: Preferences;
 }
 

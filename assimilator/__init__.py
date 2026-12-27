@@ -1,1 +1,1 @@
-"""Papers Introduction Assimilator v2."""
+"""IntroSynth v2."""

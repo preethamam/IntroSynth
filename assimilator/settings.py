@@ -10,6 +10,9 @@ from pathlib import Path
 
 import psutil
 
+FROZEN = getattr(sys, "frozen", False)  # True in the installed app, which has no Python of its own to run scripts
+SOURCE = Path(sys._MEIPASS, "source") if FROZEN else Path(__file__).resolve().parents[1]  # the folder that holds this package as files
+
 
 def settings_file():
     if custom := os.environ.get("ASSIMILATOR_SETTINGS"):
@@ -23,9 +26,25 @@ def settings_file():
     return base / "assimilator" / "settings.json"
 
 
+def reader_folder():
+    """Where the app puts the reading tool. It is large and can be downloaded again, so it stays out of the synchronised settings folder."""
+    if sys.platform == "win32" and not os.environ.get("ASSIMILATOR_SETTINGS"):
+        return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "assimilator" / "reader"
+    return settings_file().parent / "reader"
+
+
+def reader_python():
+    return reader_folder() / "env" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+
+
+def reader_ready():
+    """This file exists if the reading tool is complete."""
+    return reader_folder() / "ready.txt"
+
+
 @dataclass(frozen=True)
 class Settings:
-    docling_python: str = sys.executable  # Python that has Docling installed
+    docling_python: str = ""  # Python that has Docling installed; empty: the reading tool of the app, or else this Python
     paddle_python: str = ""  # Python that has PaddleOCR installed
     llama_server_gpu: str = ""  # llama.cpp server programs
     llama_server_cpu: str = ""
@@ -42,6 +61,11 @@ class Settings:
         known = {field.name for field in fields(cls)}
         return cls(**{key: value for key, value in saved.items() if key in known and value})
 
+    def __post_init__(self):
+        if not self.docling_python:
+            own = FROZEN or reader_ready().is_file()
+            object.__setattr__(self, "docling_python", str(reader_python()) if own else sys.executable)
+
     @classmethod
     def save(cls, **changes):
         """Change some settings and keep the others."""
@@ -51,6 +75,8 @@ class Settings:
         path.write_text(json.dumps({**saved, **changes}, indent=2, ensure_ascii=False), encoding="utf-8")
 
     def has_docling(self):
+        if self.docling_python == str(reader_python()):
+            return reader_ready().is_file()
         if self.docling_python == sys.executable:
             return importlib.util.find_spec("docling") is not None
         return Path(self.docling_python).is_file()

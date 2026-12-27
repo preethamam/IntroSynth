@@ -1,4 +1,4 @@
-# Milestones: Papers Introduction Assimilator v2
+# Milestones: IntroSynth v2
 
 Progress towards v2.0. The full scope is in [REQUIREMENTS.md](REQUIREMENTS.md).
 
@@ -64,7 +64,7 @@ How it works: [REFERENCES.md](REFERENCES.md)
 - [x] Review introductions beside the PDF
 - [x] Settings: optional email for Crossref, processor use and graphics cards
 - [x] Check the seven papers marked for review in the app (5 correct, 2 with a few stray words, which the app had pointed out)
-- [ ] Try a basic installer
+- [x] Try a basic installer
 
 How to use it: [APP.md](APP.md)
 

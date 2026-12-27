@@ -6,9 +6,9 @@ import signal
 import subprocess
 import sys
 import threading
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from ..settings import SOURCE
+
 START_SECONDS = 900  # the first start may download models
 READ_SECONDS = 900
 
@@ -26,7 +26,7 @@ class ReaderClient:
         gpu = place.gpu
         command = [settings.paddle_python if reader.name == "paddle" else settings.docling_python]
         command += ["-m", "assimilator.readers.worker", reader.name, "--threads", str(place.threads)]
-        environment = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "OMP_NUM_THREADS": str(place.threads)}
+        environment = {**os.environ, "PYTHONPATH": str(SOURCE), "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "OMP_NUM_THREADS": str(place.threads)}
         if gpu is not None:
             command += ["--gpu", str(gpu)]
             environment["CUDA_VISIBLE_DEVICES"] = str(gpu)

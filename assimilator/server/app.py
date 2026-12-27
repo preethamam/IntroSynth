@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from ..engine import find_papers
 from ..references.bibliography import Entry
+from ..readers.setup import ReaderSetup
 from ..references.citations import link
 from ..settings import Settings, all_gpus
 from . import dialog
@@ -94,9 +95,11 @@ def category(paper):
 
 
 def create_app(library, key, jobs=None):
-    app = FastAPI(title="Assimilator", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="IntroSynth", docs_url=None, redoc_url=None, openapi_url=None)
     jobs = jobs or Jobs(library)
     app.state.jobs = jobs
+    app.state.quit = lambda: None  # set by run.py
+    setup = app.state.setup = ReaderSetup()
     view_file = library.folder.parent / "view.json"
     view_lock = threading.Lock()
 
@@ -146,9 +149,27 @@ def create_app(library, key, jobs=None):
         gpus = settings.usable_gpus()
         return {
             "gpus": all_gpus(), "usable_gpus": sorted(set(gpus)), "threads": settings.threads(), "docling": settings.has_docling(),
-            "paddle": settings.has_paddle(bool(gpus)),
+            "paddle": settings.has_paddle(bool(gpus)), "setup": setup.state(),
             "preferences": {"contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus},
         }
+
+    @app.post("/api/reader")
+    def install_reader():
+        """Download the reading tool. Its progress is part of /api/system."""
+        if jobs.state().get("active"):
+            raise HTTPException(409, "Papers are being processed. Wait until this is finished, or stop it.")
+        setup.start()
+        return setup.state()
+
+    @app.post("/api/reader/stop")
+    def stop_reader():
+        setup.stop()
+        return setup.state()
+
+    @app.post("/api/quit")
+    def quit_app():
+        app.state.quit()
+        return {}
 
     @app.put("/api/preferences")
     def preferences(change: Preferences):
@@ -210,6 +231,9 @@ def create_app(library, key, jobs=None):
     def run(project_id: str, options: Run):
         if not Path(project_of(project_id).info().get("folder", "")).is_dir():
             raise HTTPException(400, "The folder with the PDFs was not found. Was it moved or renamed?")
+        settings = Settings.load()
+        if not settings.has_docling() and not settings.has_paddle(bool(settings.usable_gpus())):
+            raise HTTPException(409, "The reading tool is not installed yet. Install it on the Projects page.")
         try:
             jobs.start(project_id, options.mode)
             library.get(project_id).set_info(mode=options.mode)  # another mode reads the papers again, so offer the same one next time

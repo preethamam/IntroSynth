@@ -7,6 +7,7 @@ import pytest
 
 from assimilator.engine import extract_folder, prepare_all
 from assimilator.extraction import pdf
+from assimilator.extraction.cleanup import clean
 from assimilator.readers import DOCLING, PADDLE, Place, ReaderUnavailable, choose_reader, devices
 from assimilator.readers.worker import serve
 from assimilator.settings import Settings, free_gpus
@@ -187,3 +188,9 @@ def test_worker_messages():
     answers.clear()
     serve(broken, io.StringIO(""), answers.append)
     assert answers == [{"error": "ImportError: missing"}]
+
+
+def test_web_codes_become_signs_so_that_citations_are_found():
+    text, removed = clean("Cracks were found by deep networks (Maeda, Seto, &amp; Omata, 2018) for widths &lt; 1 mm.")
+    assert text == "Cracks were found by deep networks (Maeda, Seto, & Omata, 2018) for widths < 1 mm."
+    assert not removed

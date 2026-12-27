@@ -7,17 +7,17 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
+
+from ..settings import SOURCE
 
 MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"  # 90 MB, Apache 2.0, quick on any processor
-ROOT = Path(__file__).resolve().parents[2]
 SECONDS = 900  # the first time, the model is downloaded
 BATCH = 32
 
 
 def score(pairs, settings, log=None):
     """One score per pair, or None if the model can't be used on this computer."""
-    environment = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "CUDA_VISIBLE_DEVICES": ""}
+    environment = {**os.environ, "PYTHONPATH": str(SOURCE), "PYTHONUTF8": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "CUDA_VISIBLE_DEVICES": ""}
     hidden = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
     command = [settings.docling_python, "-m", "assimilator.references.judge", str(settings.threads())]
     try:

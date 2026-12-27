@@ -117,6 +117,7 @@ def clean(text, whole=""):
             why[i] = why[i] or "label"
     lines = [re.sub(r"</?div[^>]*>", "", l) for l in lines]   # layout tags around text that stays
     kept = "\n".join(l for l, w in zip(lines, why) if not w)
+    kept = kept.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")   # Docling writes these signs as web codes
     return join_split(re.sub(r"\n{3,}", "\n\n", kept).strip(), whole), [(w, l) for l, w in zip(lines, why) if w]
 
 
