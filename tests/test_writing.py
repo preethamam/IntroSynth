@@ -68,6 +68,7 @@ def test_the_request_limits_the_price_and_forbids_collecting():
     assert content["provider"]["data_collection"] == "deny" and content["provider"]["max_price"] == pytest.approx({"prompt": 2, "completion": 10}, rel=0.01)
     assert content["max_tokens"] > THINKING and content["reasoning"] == {"max_tokens": THINKING}
     assert "reasoning" not in body({**MODEL, "thinks": False}, [], 1000, 5000, "s")
+    assert body({**MODEL, "id": "google/g"}, [], 1000, 5000, "s")["reasoning"] == {"effort": "low"}
 
 
 # The answer of the model
@@ -193,6 +194,8 @@ def test_failures(project):
     assert [(draft["state"], draft["error"]) for draft in go(project, refuse)] == [("failed", "Not enough credit.")] * 3
     assert go(project, crash, one)[0]["error"] == "ValueError: oops"
     assert go(project, lambda *_: {"text": "", "finish": "stop", "cost": 0.1}, one)[0]["state"] == "failed"
+    thought = go(project, lambda *_: {"text": "", "finish": "length", "cost": 0.1}, one)[0]
+    assert thought["state"] == "failed" and "thinking" in thought["error"] and thought["cost"] == 0.1
     cut = go(project, lambda *_: {"text": "Cracks [W1] ma", "finish": "length", "cost": 0.1}, one)[0]
     assert cut["state"] == "done" and cut["problems"][0]["code"] == "cut"
     broken = go(project, lambda *_: {"text": "Cracks [W1] ma", "finish": "error", "cost": None}, one)[0]

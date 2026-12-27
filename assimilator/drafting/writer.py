@@ -10,6 +10,7 @@ from .openrouter import ADDRESS
 TRIES = 3
 WAIT = 5.0  # seconds before the second try
 SPARE = 1.5  # a draft may become this much longer than planned
+LEVELS = ("google/",)  # these take no limit for thinking, only a level: with a limit, they can think until no room is left for the draft
 MESSAGES = {
     401: "OpenRouter does not accept your key any more. Save a new one in the settings.",
     402: "Your OpenRouter account has not enough credit for this draft.",
@@ -33,7 +34,7 @@ def body(model, messages, words, sent, session):
     return {
         "model": model["id"], "messages": messages, "stream": True, "session_id": session,
         "max_tokens": int(words * TOKENS_PER_WORD * SPARE) + (THINKING if model["thinks"] else 0),
-        **({"reasoning": {"max_tokens": THINKING}} if model["thinks"] else {}),
+        **({"reasoning": {"effort": "low"} if model["id"].startswith(LEVELS) else {"max_tokens": THINKING}} if model["thinks"] else {}),
         # Unpublished work must not be collected, and no company may charge more than the page has shown
         "provider": {"data_collection": "deny", "max_price": {"prompt": round(read * 1e6 * 1.001, 6), "completion": round(write * 1e6 * 1.001, 6)}},
     }

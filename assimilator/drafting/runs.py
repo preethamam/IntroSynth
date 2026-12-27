@@ -108,6 +108,8 @@ class DraftRuns:
         state, error = "done", ""
         if result["finish"] == "stopped":
             state, error = "stopped", "You stopped this draft."
+        elif result["finish"] == "length" and not text:
+            state, error = "failed", "The model used all its room for thinking and wrote no text. It has still cost money. Choose another model."
         elif result["finish"] == "error" or not text:
             state, error = "failed", "The connection to the model broke off." if text else "The model gave no text. Try again, or choose another model."
         elif result["finish"] == "length":
