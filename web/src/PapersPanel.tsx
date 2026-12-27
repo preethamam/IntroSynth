@@ -41,6 +41,9 @@ export function PapersPanel({ project, tab, paper, hide, outline }: Props) {
           <Icon name="close" />
         </button>
       </div>
+      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" ? "page" : undefined}>
+        New drafts
+      </a>
       <input type="search" placeholder="Search titles" aria-label="Search titles" value={search} onChange={(event) => { setSearch(event.target.value); remember(`search:${id}`, event.target.value || undefined); }} />
       <div className="lists" ref={list}>
         {(Object.keys(LISTS) as Category[]).map((name) => {

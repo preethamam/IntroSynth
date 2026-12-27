@@ -112,6 +112,7 @@ export interface Job {
 }
 
 export interface Preferences {
+  draft_limit: number; // dollars
   contact_email: string;
   cpu_percent: number;
   gpus: string;

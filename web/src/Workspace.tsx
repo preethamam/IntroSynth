@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, type Category, type Job, type Mode, type Project, type System, useData } from "./api";
 import { Divider } from "./Divider";
+import { DraftPage } from "./DraftPage";
 import { Icon, type IconName } from "./Icon";
 import { PapersPanel } from "./PapersPanel";
 import { ProjectMenu } from "./ProjectMenu";
@@ -13,7 +14,7 @@ const LAYOUTS: [Layout, string, IconName][] = [["pdf", "Only the PDF", "pdf"], [
 
 interface Props {
   id: string;
-  tab?: Category | "all";
+  tab?: Category | "all" | "drafts";
   paper?: number;
   job: Job;
   refreshJob: () => Promise<void>;
@@ -151,7 +152,9 @@ export function Workspace({ id, tab, paper, job, refreshJob, changed }: Props) {
           </>
         )}
         {paper !== undefined ? (
-          <Review project={project} tab={tab === "all" ? "review" : tab} paper={paper} job={job} layout={layout} outline={panel ? outline : null} changed={() => { void refresh(); changed(); }} />
+          <Review project={project} tab={tab === "all" || tab === "drafts" ? "review" : tab} paper={paper} job={job} layout={layout} outline={panel ? outline : null} changed={() => { void refresh(); changed(); }} />
+        ) : tab === "drafts" ? (
+          <DraftPage project={project} />
         ) : (
           <Overview project={project} tab={tab} job={job} system={system} mode={mode} setMode={(name) => { setMode(name); remember(`mode:${id}`, name); }} cannotRead={cannotRead} work={work} note={note} />
         )}

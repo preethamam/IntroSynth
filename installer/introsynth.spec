@@ -14,7 +14,7 @@ analysis = Analysis(
     pathex=[str(root)],
     datas=[(str(package / "server" / "static"), "assimilator/server/static"), (str(work / "licences"), "licences"), *source],
     binaries=[(str(Path(sys.executable).parent / uv), "source/tools")],
-    hiddenimports=["assimilator.server.run", "assimilator.server.dialog", "webview.platforms.winforms", "webview.platforms.edgechromium"],
+    hiddenimports=["assimilator.server.run", "assimilator.server.dialog", "keyring.backends.Windows", "webview.platforms.winforms", "webview.platforms.edgechromium"],
     excludes=["torch", "transformers", "docling", "numpy", "PIL", "pytest", "IPython"],
 )
 program = EXE(PYZ(analysis.pure), analysis.scripts, exclude_binaries=True, name="IntroSynth", console=False, icon=str(package / "server" / "icon.ico"))

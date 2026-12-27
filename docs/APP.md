@@ -78,6 +78,10 @@ Drag the lines between the parts to change their width.
 
 A project in the trash stays there until you choose **Delete forever**. This deletes your reviews, edits and choices, but never your PDF files.
 
+## Drafts
+
+Writing drafts is still being built. **New drafts**, above the list of papers, already shows the text for the model, a ranking of the models by quality and cost, and the estimated cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter. Nothing is sent or paid yet.
+
 ## Lists of papers
 
 | List | Meaning |
@@ -91,6 +95,8 @@ A project in the trash stays there until you choose **Delete forever**. This del
 
 - **Email for Crossref** (optional): Crossref answers faster if it has a contact address. The address goes only to Crossref.
 - **Processor use:** 80% unless you change it.
+- **Highest cost of one run of drafts:** the app warns if the estimate is higher.
+- **OpenRouter key:** needed only for drafts. It is kept in the password store of your computer (on Windows: Credential Manager), not in a file.
 - **Graphics cards:** all cards with enough free memory are used unless you untick them.
 
 ## Where things are kept

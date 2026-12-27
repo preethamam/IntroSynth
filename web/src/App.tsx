@@ -79,7 +79,7 @@ export function App() {
   } else if (page === "settings") {
     content = <SettingsPage />;
   } else if (page === "project" && project) {
-    content = <Workspace key={project} id={project} tab={tab as Category | "all" | undefined} paper={paper ? Number(paper) : undefined} job={job} refreshJob={refreshJob} changed={changed} />;
+    content = <Workspace key={project} id={project} tab={tab as Category | "all" | "drafts" | undefined} paper={paper ? Number(paper) : undefined} job={job} refreshJob={refreshJob} changed={changed} />;
   }
 
   return (

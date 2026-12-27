@@ -20,6 +20,7 @@ from ..references.bibliography import Entry
 from ..references.citations import link
 from ..settings import Settings, all_gpus
 from . import dialog
+from .drafts import draft_routes
 from .jobs import Busy, Jobs
 
 STATIC = Path(__file__).parent / "static"
@@ -56,6 +57,7 @@ class Choice(BaseModel):
 
 
 class Preferences(BaseModel):
+    draft_limit: float = Field(5.0, ge=0.1, le=100)
     contact_email: str = Field("", max_length=200, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
     cpu_percent: int = Field(80, ge=10, le=100)
     gpus: str = Field("", pattern=r"^$|^none$|^\d+(,\d+)*$")
@@ -103,7 +105,7 @@ def category(paper):
     return "review" if paper["flags"] else "ready"
 
 
-def create_app(library, key, jobs=None):
+def create_app(library, key, jobs=None, models=None):
     app = FastAPI(title="IntroSynth", docs_url=None, redoc_url=None, openapi_url=None)
     jobs = jobs or Jobs(library)
     app.state.jobs = jobs
@@ -166,7 +168,7 @@ def create_app(library, key, jobs=None):
         return {
             "gpus": all_gpus(), "usable_gpus": sorted(set(gpus)), "threads": settings.threads(), "docling": settings.has_docling(),
             "paddle": settings.has_paddle(bool(gpus)), "setup": setup.state(),
-            "preferences": {"contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus},
+            "preferences": {"draft_limit": settings.draft_limit, "contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus},
         }
 
     @app.post("/api/reader")
@@ -357,6 +359,8 @@ def create_app(library, key, jobs=None):
         if not path.is_file():
             raise HTTPException(404, "The PDF was not found. Was it moved or renamed?")
         return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
+
+    app.include_router(draft_routes(project_of, summary, models))
 
     if STATIC.is_dir():
         @app.get("/")

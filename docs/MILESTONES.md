@@ -2,15 +2,15 @@
 
 Progress towards v2.0. The full scope is in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Now:** Milestone 4, the first GUI, is in progress. Last updated: 2026-12-26.
+**Now:** Milestone 5, drafting, is in progress. Last updated: 2026-12-26.
 
 | #  | Milestone         | Status      |
 | -- | ----------------- | ----------- |
 | 1  | Extraction test   | Done        |
 | 2  | Extraction engine | Done        |
 | 3  | References        | Done        |
-| 4  | First GUI         | In progress |
-| 5  | Drafting          | Not started |
+| 4  | First GUI         | Done        |
+| 5  | Drafting          | In progress |
 | 6  | Edit and export   | Not started |
 | 7  | Release           | Not started |
 
@@ -75,13 +75,17 @@ How to use it: [APP.md](APP.md)
 
 ## 5. Drafting
 
-- [ ] Connect to online models through OpenRouter
-- [ ] Show the estimated cost before each run
+- [x] Collect the introductions with project-wide citation IDs as the material for the model
+- [x] Save an OpenRouter key safely and list the models with their prices
+- [x] Show the estimated cost before each run (four drafts from 66 papers: about $2.30)
+- [x] Rank the models by quality and by the cost of the run, with a few first choices, an option to show the others, and a breakdown of the cost
+- [ ] Write drafts with the chosen model through OpenRouter
 - [ ] Add a **Drafts** list above the papers. A draft opens in the editor, with a box for follow-up prompts below it
 - [ ] Show the cited paper's PDF beside the draft when a citation is clicked, to check each claim against its source
 - [ ] Keep the versions of each draft, to compare them and go back
 - [ ] Generate 3 to 5 drafts from the papers and the user's prompt, for at most $3 to $5 in total
 - [ ] Tune drafts with follow-up prompts, with a separate spending limit
+- [ ] Test the best models on the task itself: the same papers for each, scored on correct citations, coverage and writing. Show this score in the app
 - [ ] Match the author's writing style
 - [ ] Check every citation against its source
 - [ ] Add a mode that works without an LLM

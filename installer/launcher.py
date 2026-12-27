@@ -36,7 +36,11 @@ def check():
         from assimilator.settings import SOURCE
 
         if sys.platform == "win32":  # the parts of the app's own window
+            import keyring
             import webview.platforms.edgechromium  # noqa: F401
+
+            assert "Windows" in type(keyring.get_keyring()).__module__ or "chainer" in type(keyring.get_keyring()).__module__
+            keyring.get_password("IntroSynth", "check")
 
         ElementTree.fromstring("<a/>")
         sqlite3.connect(":memory:").execute("select 1")

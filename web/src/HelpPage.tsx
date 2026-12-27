@@ -86,7 +86,7 @@ const TOPICS: Topic[] = [
     title: "Settings and look",
     text: [
       "On the **Settings** page:",
-      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use."],
+      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app warns you if the estimated cost is higher.", "**OpenRouter key:** needed only to write drafts. The app keeps it in the password store of your computer."],
       "The buttons with the sun, the screen and the moon, at the bottom of the left pane, switch between light, dark and the same as the computer. The button at the top of the pane makes it narrow or wide.",
     ],
     go: ["#/settings", "Go to Settings"],

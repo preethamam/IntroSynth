@@ -43,7 +43,7 @@ class Service:
                 self._next = start + self.pause
             time.sleep(max(0.0, start - time.monotonic()))
             try:
-                request = urllib.request.Request(address, headers={"User-Agent": "assimilator/2.0"})
+                request = urllib.request.Request(address, headers={"User-Agent": "IntroSynth/2.0"})
                 with urllib.request.urlopen(request, timeout=60) as answer:
                     self._read_limits(answer.headers)
                     return answer.read()

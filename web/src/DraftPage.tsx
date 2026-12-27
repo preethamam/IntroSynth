@@ -1,0 +1,251 @@
+import { useEffect, useRef, useState } from "react";
+import { ask, type Project, useData } from "./api";
+import { Icon } from "./Icon";
+import { recall, remember, useKeptScroll } from "./view";
+
+interface Model {
+  id: string;
+  name: string;
+  quality: number;
+  cost: number; // dollars for all drafts of this run
+  read_price: number; // dollars for a million tokens
+  write_price: number;
+  parts: { name: keyof typeof PARTS; tokens: number; price: number; cost: number }[];
+  first: boolean; // good and not expensive
+  fits: boolean;
+  frontier: boolean;
+  best_value: boolean; // no cheaper model is as good
+}
+
+const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)" };
+
+interface Options {
+  model: string;
+  prompt: string;
+  drafts: number;
+  words: number;
+}
+
+interface Estimate {
+  models: Model[];
+  papers: number;
+  works: number;
+  to_review: number;
+  limit: number;
+}
+
+const PROMPT = `Write the introduction of a research paper on the subject of these papers.
+
+Start with why the subject matters. Group the related work by approach, and compare what the approaches achieve and where they fall short. Lead to the research gap.
+
+My paper's topic:
+My main contributions:`;
+
+interface Sort {
+  by: "name" | "quality" | "cost";
+  down: boolean;
+}
+
+const ORDER: Record<Sort["by"], (a: Model, b: Model) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  quality: (a, b) => a.quality - b.quality || b.cost - a.cost,
+  cost: (a, b) => a.cost - b.cost || b.quality - a.quality,
+};
+
+const money = (cost: number) => (cost < 0.01 ? "< $0.01" : `$${cost.toFixed(2)}`);
+
+/** What the drafts should be like, and what they will cost. */
+export function DraftPage({ project }: { project: Project }) {
+  const box = useRef<HTMLElement>(null);
+  const { id } = project;
+  useKeptScroll(`scroll:${id}/drafts`, true, box);
+  const { data: key } = useData<{ saved: boolean }>("openrouter/key");
+  const [options, setOptions] = useState<Options>({ model: "", prompt: PROMPT, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const [estimate, setEstimate] = useState<Estimate | null>(null);
+  const [note, setNote] = useState("");
+  const [sort, setSort] = useState<Sort>(recall("models:sort") ?? { by: "quality", down: true });
+  const [level, setLevel] = useState(recall<number>("models:shown") ?? 0);
+  const [again, setAgain] = useState(0);
+
+  const models = estimate?.models ?? [];
+  const usable = models.filter((one) => one.fits);
+  // Until the user chooses: the best model within the limit
+  const suggested = usable.find((one) => one.cost <= estimate!.limit) ?? usable.at(-1);
+  const model = models.find((one) => one.id === options.model) ?? suggested;
+  const rows = models.filter((one) => one.first || one === model || level === 2 || (level === 1 && one.frontier)).sort((a, b) => ORDER[sort.by](a, b) * (sort.down ? -1 : 1));
+
+  const change = (part: Partial<Options>) => {
+    const next = { ...options, ...part };
+    setOptions(next);
+    remember(`draft-options:${id}`, next);
+  };
+
+  const ready = project.counts.ready;
+  useEffect(() => {
+    if (ready === 0) return;
+    let current = true; // a later change makes this answer worthless
+    const timer = setTimeout(() => {
+      ask<Estimate>(`projects/${id}/estimate`, "POST", { prompt: options.prompt, drafts: options.drafts, words: options.words }).then(
+        (answer) => { if (current) { setEstimate(answer); setNote(""); } },
+        (problem: Error) => { if (current) { setEstimate(null); setNote(problem.message); } },
+      );
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [id, options.prompt, options.drafts, options.words, ready, again]);
+
+  const show = (next: number) => {
+    setLevel(next);
+    remember("models:shown", next);
+  };
+  const drafts = options.drafts === 1 ? "1 draft" : `${options.drafts} drafts`;
+  const heading = (by: Sort["by"], title: string, number = false) => (
+    <th className={number ? "number" : undefined} aria-sort={sort.by !== by ? undefined : sort.down ? "descending" : "ascending"}>
+      <button
+        type="button"
+        className="plain"
+        onClick={() => {
+          const next = { by, down: sort.by === by ? !sort.down : by === "quality" };
+          setSort(next);
+          remember("models:sort", next);
+        }}
+      >
+        {title} <span aria-hidden="true">{sort.by !== by ? "" : sort.down ? "↓" : "↑"}</span>
+      </button>
+    </th>
+  );
+
+  return (
+    <main className="page" ref={box}>
+      <h2 className="first">New drafts</h2>
+      {ready === 0 && <p className="notice warn">No paper is ready yet. Read and review your papers first.</p>}
+      <section className="panel draft">
+        <label>
+          What should the introduction be like?
+          <textarea value={options.prompt} onChange={(event) => change({ prompt: event.target.value })} rows={11} maxLength={50000} />
+        </label>
+        <p className="quiet">Describe your topic, your contributions, and what to stress or leave out. Only your papers and this text are used.</p>
+        <div className="row options-row">
+          <label>
+            Drafts
+            <select value={options.drafts} onChange={(event) => change({ drafts: Number(event.target.value) })}>
+              {[1, 2, 3, 4, 5].map((number) => <option key={number}>{number}</option>)}
+            </select>
+          </label>
+          <label>
+            Words in each
+            <select value={options.words} onChange={(event) => change({ words: Number(event.target.value) })}>
+              {[500, 1000, 1500, 2000, 2500, 3000, 4000].map((number) => <option key={number}>{number}</option>)}
+            </select>
+          </label>
+        </div>
+        {note && (
+          <p className="notice bad" role="alert">
+            {note} <button className="link" onClick={() => setAgain(again + 1)}>Try again</button>
+          </p>
+        )}
+      </section>
+      {estimate && ready > 0 && (
+        <section className="panel">
+          <h2>Model</h2>
+          <p className="quiet">
+            {level === 0 ? "These are good models for their price, within your limit." : "Click a column title to sort."} Quality is a general score, the Intelligence Index of Artificial Analysis; there is no current public ranking for writing introductions.
+          </p>
+          <table className="models">
+            <thead>
+              <tr>
+                {heading("name", "Model")}
+                {heading("quality", "Quality", true)}
+                <th className="number">Price per million tokens, read / written</th>
+                {heading("cost", `Total cost of ${drafts}`, true)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((one) => (
+                <tr key={one.id} className={one === model ? "ticked" : undefined}>
+                  <td>
+                    <label>
+                      <input type="radio" name="model" checked={one === model} disabled={!one.fits} onChange={() => change({ model: one.id })} />
+                      <span>
+                        {one.name}
+                        {one === suggested && <span className="tag good">Best within your limit</span>}
+                        {one.best_value && <span className="tag">Best for its price</span>}
+                        {!one.fits && <span className="tag">Too much text for it</span>}
+                      </span>
+                    </label>
+                  </td>
+                  <td className="number">{one.quality}</td>
+                  <td className="number quiet">
+                    {money(one.read_price)} / {money(one.write_price)}
+                  </td>
+                  <td className={one.cost > estimate.limit ? "number dear" : "number"}>{money(one.cost)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="row more-models">
+            {level < 2 && (
+              <button type="button" onClick={() => show(level + 1)}>
+                <Icon name="down" /> {level === 0 ? "More frontier models" : `All ${models.length} models`}
+              </button>
+            )}
+            {level > 0 && (
+              <button type="button" onClick={() => show(0)}>
+                Show only the first choices
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {estimate && model && ready > 0 && (
+        <section className="panel" aria-live="polite">
+          <h2>Total cost: about {money(model.cost)}</h2>
+          <p>
+            For {drafts} by {model.name}. This is an estimate. The app counts a little more text than it expects.
+          </p>
+          <table className="costs">
+            <thead>
+              <tr>
+                <th>What you pay for</th>
+                <th className="number">Tokens per draft</th>
+                <th className="number">Price per million</th>
+                <th className="number">Cost of {drafts}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {model.parts.map((part) => (
+                <tr key={part.name}>
+                  <td>
+                    {["draft", "thinking"].includes(part.name) ? "Written: " : "Read: "}
+                    {PARTS[part.name]}
+                    <span className="quiet">{part.name === "introductions" ? ` (${estimate.papers} papers)` : part.name === "works" ? ` (${estimate.works.toLocaleString()} works)` : part.name === "draft" ? ` (${options.words.toLocaleString()} words)` : ""}</span>
+                  </td>
+                  <td className="number">{part.tokens.toLocaleString()}</td>
+                  <td className="number">{money(part.price)}</td>
+                  <td className="number">{money(part.cost)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Total</th>
+                <td className="number">{model.parts.reduce((sum, part) => sum + part.tokens, 0).toLocaleString()}</td>
+                <td />
+                <td className="number">{money(model.cost)}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className="quiet">Models count text in tokens. A token is about three quarters of an English word. The model reads all introductions again for each draft.</p>
+          {!model.fits && <p className="notice bad">This is too much text for this model. Choose another one, or leave out some papers.</p>}
+          {model.cost > estimate.limit && <p className="notice warn">This is more than your limit of ${estimate.limit.toFixed(2)} per run. Choose fewer drafts or a cheaper model, or change the limit in the settings.</p>}
+          {estimate.to_review > 0 && <p className="notice warn">Papers still to review: {estimate.to_review}. They are not used.</p>}
+          {key && !key.saved && <p className="notice warn">You need an OpenRouter key to write drafts. <a href="#/settings">Add it in the settings</a>.</p>}
+          <p className="quiet">When you write drafts, the introductions of these papers, their reference details and your text are sent to OpenRouter and to the company that runs the model. Your PDFs stay here.</p>
+          <p className="quiet">Writing the drafts comes with the next version of the app. Nothing has been sent or paid.</p>
+        </section>
+      )}
+    </main>
+  );
+}

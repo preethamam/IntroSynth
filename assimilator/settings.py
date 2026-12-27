@@ -119,6 +119,7 @@ class Settings:
     paddle_mmproj: str = ""
     cpu_percent: int = 80  # share of the processor threads to use
     gpus: str = ""  # GPU numbers to use, such as "0,1", or "none"; empty: all with enough free memory
+    draft_limit: float = 5.0  # dollars that a run of drafts may cost at most
     contact_email: str = ""  # optional, sent only to Crossref, which then answers faster
 
     @classmethod

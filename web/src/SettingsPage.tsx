@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { ask, type Preferences, type System, useData } from "./api";
+import { KeySettings } from "./KeySettings";
 import { ReaderSetup } from "./ReaderSetup";
 
 export function SettingsPage() {
@@ -64,11 +65,17 @@ export function SettingsPage() {
             </label>
           ))}
         </fieldset>
+        <label>
+          Highest cost of one run of drafts, in dollars
+          <input type="number" min={0.1} max={100} step={0.1} value={Number.isNaN(form.draft_limit) ? "" : form.draft_limit} onChange={(event) => change({ draft_limit: event.target.valueAsNumber })} required />
+        </label>
         <div className="row">
           <button className="main">Save</button>
           {note && <span className={failed ? "error" : ""} role="status">{note}</span>}
         </div>
       </form>
+      <h2>Online models</h2>
+      <KeySettings />
       <h2>Reading tools</h2>
       <ReaderSetup repair />
       <ul>

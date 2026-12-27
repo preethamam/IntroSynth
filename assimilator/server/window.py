@@ -102,8 +102,20 @@ class AppWindow:
         else:
             self._window.restore()
         self._window.show()
-        self._window.on_top = True
-        self._window.on_top = False
+
+        def front():
+            self._window.on_top = True
+            self._window.on_top = False
+
+        self._in_window(front)
+
+    def _in_window(self, work):
+        """Do this in the thread of the window. pywebview doesn't do so for on_top, and the app would freeze: both threads would wait for each other."""
+        if sys.platform != "win32":
+            return work()
+        from System import Action
+
+        self._window.native.Invoke(Action(work))
 
     def close(self):
         """Close without asking."""
@@ -120,7 +132,6 @@ class AppWindow:
         if sys.platform != "win32":
             return
         from Microsoft.Web.WebView2.Core import CoreWebView2PreferredColorScheme as Scheme
-        from System import Action
 
         def change():
             native = self._window.native
@@ -128,7 +139,7 @@ class AppWindow:
             dark = ctypes.c_int(_is_dark(theme))
             ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(native.Handle.ToInt64()), 20, ctypes.byref(dark), 4)
 
-        self._window.native.Invoke(Action(change))
+        self._in_window(change)
 
     def _resized(self, width, height):
         if not self._size["maximized"] and width >= SMALLEST[0] and height >= SMALLEST[1]:  # a minimised window is tiny
@@ -136,12 +147,10 @@ class AppWindow:
 
     def _loaded(self):
         if sys.platform == "win32":  # the pages decide where the menu for copy and paste appears
-            from System import Action
-
             def allow():
                 self._window.native.webview.CoreWebView2.Settings.AreDefaultContextMenusEnabled = True
 
-            self._window.native.Invoke(Action(allow))
+            self._in_window(allow)
             if _chosen_theme():
                 self.set_theme(_chosen_theme())
 

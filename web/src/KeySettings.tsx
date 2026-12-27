@@ -1,0 +1,56 @@
+import { type FormEvent, useState } from "react";
+import { ask, useData } from "./api";
+
+interface KeyState {
+  saved: boolean;
+  ending: string;
+}
+
+/** The user's key for OpenRouter. The app checks it, keeps it in the computer's password store and never shows it again. */
+export function KeySettings() {
+  const { data: state, setData } = useData<KeyState>("openrouter/key");
+  const [key, setKey] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!state) return null;
+
+  const send = async (method: "PUT" | "DELETE", body?: unknown) => {
+    setBusy(true);
+    setNote("");
+    try {
+      setData(await ask<KeyState>("openrouter/key", method, body));
+      setKey("");
+    } catch (problem) {
+      setNote((problem as Error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <form className="panel" onSubmit={(event: FormEvent) => { event.preventDefault(); void send("PUT", { key }); }}>
+      {state.saved ? (
+        <div className="row">
+          <span>Your key is saved. It ends in {state.ending}.</span>
+          <button type="button" onClick={() => window.confirm("Remove the key from this computer?") && send("DELETE")} disabled={busy}>
+            Remove
+          </button>
+        </div>
+      ) : (
+        <>
+          <label>
+            OpenRouter key
+            <span className="row">
+              <input className="grow" type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} placeholder="sk-or-…" required maxLength={300} />
+              <button className="main" disabled={busy}>{busy ? "Checking…" : "Save key"}</button>
+            </span>
+          </label>
+          <p className="quiet">
+            Needed only to write drafts. OpenRouter gives access to many models with one account, and you pay it directly. Make a key at{" "}
+            <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>, and give it a spending limit there. The app keeps it in the password store of your computer.
+          </p>
+        </>
+      )}
+      {note && <p className="error" role="alert">{note}</p>}
+    </form>
+  );
+}
