@@ -47,8 +47,8 @@ export function lack(state: LocalState, model: LocalModel) {
   return "";
 }
 
-/** Download a model for this computer, delete it, or keep it on another drive. */
-export function LocalModels({ found }: { found: ReturnType<typeof useLocalModels> }) {
+/** Download the models for this computer, delete them, or keep them on another drive. With choose, one can be chosen to write. */
+export function LocalModels({ found, chosen, choose }: { found: ReturnType<typeof useLocalModels>; chosen?: string; choose?: (model: string) => void }) {
   const { data: state, setData, error } = found;
   const [note, setNote] = useState("");
   const [choosing, setChoosing] = useState(false);
@@ -67,14 +67,20 @@ export function LocalModels({ found }: { found: ReturnType<typeof useLocalModels
 
   return (
     <>
-      {choosing && <FolderPicker title="Choose a folder for the model" start={state.own_folder ? state.folder : undefined} done={(folder) => { setChoosing(false); if (folder) void send("/folder", "PUT", { folder }); }} />}
+      {choosing && <FolderPicker title="Choose a folder for the models" start={state.own_folder ? state.folder : undefined} done={(folder) => { setChoosing(false); if (folder) void send("/folder", "PUT", { folder }); }} />}
       {state.models.map((model) => {
         const missing = lack(state, model);
         const percent = Math.floor((100 * model.arrived) / model.size);
         return (
           <div key={model.id}>
             <p>
-              <strong>{model.name}</strong>
+              {choose ? (
+                <label>
+                  <input type="radio" name="local-model" checked={model.id === chosen} data-tip={`Write the drafts with ${model.name}`} onChange={() => choose(model.id)} /> <strong>{model.name}</strong>
+                </label>
+              ) : (
+                <strong>{model.name}</strong>
+              )}
               {model.downloaded && <span className="tag good" data-tip="The model is on this computer">Ready</span>}
             </p>
             <p className="quiet">{model.test}</p>
@@ -106,8 +112,8 @@ export function LocalModels({ found }: { found: ReturnType<typeof useLocalModels
       <p className="quiet">Kept in: {state.folder}</p>
       {!used && (
         <div className="row">
-          <button type="button" data-tip="Keep the model on another drive, or use one that you already have" onClick={() => setChoosing(true)}>Choose another folder</button>
-          {state.own_folder && <button type="button" data-tip="Keep the model in the app's own folder" onClick={() => send("/folder", "PUT", { folder: "" })}>Use the app's folder</button>}
+          <button type="button" data-tip="Keep the models on another drive, or use those that you already have" onClick={() => setChoosing(true)}>Choose another folder</button>
+          {state.own_folder && <button type="button" data-tip="Keep the models in the app's own folder" onClick={() => send("/folder", "PUT", { folder: "" })}>Use the app's folder</button>}
         </div>
       )}
       {(note || state.error) && <p className="notice bad" role="alert">{note || state.error}</p>}

@@ -8,6 +8,8 @@ INSTRUCTIONS = 1_500  # tokens of the app's own rules
 ROUNDS = 2  # so often, sentences that are too close to a source are rewritten
 REWRITE_READS = 3_000  # tokens per round
 REWRITE_THINKING = 3_000
+CHECK_BATCH = 20  # citations in one question to an online model
+CHECK_READS = 450  # tokens of evidence for each citation
 FIRST = 20  # points of quality below the best model that a first choice may have
 
 
@@ -18,6 +20,11 @@ def tokens(text):
 def rewrite_words(words):
     """How many words of a draft may be rewritten in one round. In the tests, about a tenth of the sentences had to be."""
     return max(150, words // 5)
+
+
+def checks(words):
+    """How many citations are checked with an online model, and how many words of doubtful sentences are corrected."""
+    return max(20, words // 12), max(200, words // 4)
 
 
 def price(model, sent):
@@ -35,10 +42,16 @@ def estimate(model, material, prompt, drafts, words):
     writes = {"draft": math.ceil(words * TOKENS_PER_WORD), "thinking": THINKING if model["thinks"] else 0,
               "rewriting": ROUNDS * (math.ceil(rewrite_words(words) * TOKENS_PER_WORD) + (REWRITE_THINKING if model["thinks"] else 0))}
     read, write = price(model, sum(reads.values()))  # the rewriting reads less at a time, so this is on the high side
+    fits = sum(reads.values()) + sum(writes.values()) <= model["context"]
+    if not (model.get("local") or model.get("checker")):  # a model on this computer checks for nothing
+        citations, corrected = checks(words)
+        questions = math.ceil(citations / CHECK_BATCH)
+        reads["evidence"] = 2 * (citations * CHECK_READS + questions * INSTRUCTIONS)  # the second half is for the corrections, which are judged again
+        writes["checking"] = 2 * citations * 40 + math.ceil(corrected * TOKENS_PER_WORD) + (2 * questions + 1) * (REWRITE_THINKING if model["thinks"] else 0)
     parts = [{"name": name, "tokens": count, "price": each * 1e6, "cost": drafts * count * each}
              for group, each in ((reads, read), (writes, write)) for name, count in group.items() if count]
     return {"cost": sum(part["cost"] for part in parts), "parts": parts, "read_price": read * 1e6, "write_price": write * 1e6,
-            "fits": sum(part["tokens"] for part in parts) <= model["context"]}
+            "fits": fits}
 
 
 def rank(models, material, prompt, drafts, words, limit):

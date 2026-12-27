@@ -44,6 +44,10 @@ class Closeness:
                                          stderr=subprocess.DEVNULL, env=environment, encoding="utf-8", **hidden)
         self._send(self._sources)
 
+    def alike(self, sentences):
+        """A table of how much each two sentences say the same, from 0 to 1, or None if the model can't be used."""
+        return self._ask({"alike": sentences}, len(sentences)) if sentences else []
+
     def _send(self, content):
         self._process.stdin.write(json.dumps(content) + "\n")
         self._process.stdin.flush()
@@ -52,6 +56,10 @@ class Closeness:
         """[(share of the sentence that follows a source, number of that source), ...]"""
         if not sentences or not self._sources:
             return [(0.0, None)] * len(sentences)
+        found = self._ask(sentences, len(sentences))
+        return None if found is None else [(score, source) for score, source in found]
+
+    def _ask(self, question, count):
         with self._lock:
             if self._failed:
                 return None
@@ -62,11 +70,11 @@ class Closeness:
                 timer = threading.Timer(SECONDS, self._process.kill)
                 timer.daemon = True
                 timer.start()
-                self._send(sentences)
+                self._send(question)
                 answer = json.loads(self._process.stdout.readline())
-                if len(answer) != len(sentences):
+                if len(answer) != count:
                     raise ValueError
-                return [(score, source) for score, source in answer]
+                return answer
             except (OSError, ValueError):
                 self._failed = True
                 return None
@@ -138,8 +146,13 @@ def main():
     sources = read(json.loads(sys.stdin.readline()))
     wholes = torch.stack([whole for whole, _ in sources])
     for line in sys.stdin:
+        question = json.loads(line)
+        if isinstance(question, dict):
+            each = torch.stack([whole for whole, _ in read(question["alike"])])
+            print(json.dumps([[round(value, 3) for value in row] for row in (each @ each.T).tolist()]), file=answers, flush=True)
+            continue
         results = []
-        for whole, words in read(json.loads(line)):
+        for whole, words in read(question):
             best = (0.0, 0)
             for source in (wholes @ whole).topk(min(CANDIDATES, len(sources))).indices.tolist() if words is not None else []:
                 if sources[source][1] is not None:

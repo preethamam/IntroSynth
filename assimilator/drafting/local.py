@@ -25,6 +25,9 @@ from .writer import SPARE, DraftError, _read
 
 PREFIX = "local/"  # of the IDs, so that they never look like an online model
 THINKING = 6_000  # tokens, as in the test
+ANSWER = 500  # tokens more than expected, for a short answer
+CHECK_TOKENS = 16_000  # that the model needs to check citations
+CHECK_BATCH = 2  # citations in one question: with more, a small model overlooked wrong ones
 CARD_MB = 800  # that stay free on each graphics card
 SMALLEST_CARD_MB = 4_000
 USUAL = 75_000  # tokens for about 15 papers
@@ -44,6 +47,7 @@ class LocalModel:
     base_mb: int  # graphics memory without any text, measured
     token_mb: float  # and for each token
     test: str  # what the test has shown
+    parts: bool = False  # a small model writes better part by part
 
     def needs(self, tokens):
         return round(self.base_mb + tokens * self.token_mb)
@@ -55,6 +59,11 @@ MODELS = (
         "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q4_K_M.gguf",
         "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529", 16_564_259_744, 262_144, 15_600, 0.0705,
         "In small tests, 37 of 45 checked citations were right, 4 partly and 4 wrong. No copied sentence was left. On two graphics cards, a draft took about 5 minutes with 15 papers and 10 minutes with 66. The drafts were shorter than asked for."),
+    LocalModel(
+        "gemma4-e4b", "Gemma 4 E4B", "Apache 2.0",
+        "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf",
+        "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee", 5_154_941_280, 131_072, 3_200, 0.018,
+        "In small tests, 37 of 46 checked citations were right, 7 partly and 2 wrong; the app had pointed out both wrong ones. No copied sentence was left, but 4 sentences in 7 drafts stayed close to a source. On one graphics card, a draft took about 5 minutes with 15 to 23 papers. The drafts were often shorter than asked for.", parts=True),
 )
 
 
@@ -106,14 +115,24 @@ def share(found, need, count):
 def offer(settings):
     """The local models in the same form as the online ones. They cost nothing, and the memory of this computer limits their context."""
     found = cards(settings, "memory.total")
-    return [{"id": PREFIX + model.id, "name": model.name, "quality": 0, "frontier": False, "thinks": True, "local": True,
+    return [{"id": PREFIX + model.id, "name": model.name, "quality": 0, "frontier": False, "thinks": True, "local": True, "parts": model.parts,
              "context": room(found, model), "prices": [{"from": 0, "read": 0.0, "write": 0.0}]} for model in MODELS]
 
 
-def body(messages, words):
-    """The request for a local model, which takes only plain text."""
+def checker(settings):
+    """The ID of a model on this computer that can check the citations of online drafts for nothing, or ""."""
+    found = cards(settings, "memory.total") if settings.has_paddle(True) else []
+    return next((PREFIX + model.id for model in sorted(MODELS, key=lambda model: model.size) if downloaded(model, settings) and room(found, model) >= CHECK_TOKENS), "")
+
+
+def body(messages, words, form=None, thinking=False):
+    """The request for a local model, which takes only plain text. form: the JSON that the answer must be. thinking: whether it may think before it."""
     plain = [{**message, "content": message["content"] if isinstance(message["content"], str) else "\n\n".join(part["text"] for part in message["content"])} for message in messages]
-    return {"messages": plain, "stream": True, "max_tokens": THINKING + int(words * TOKENS_PER_WORD * SPARE)}
+    shape = {"response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": form}}} if form else {}
+    if form and not thinking:
+        return {"messages": plain, "stream": True, "max_tokens": ANSWER + int(words * TOKENS_PER_WORD * SPARE), "temperature": 0, "chat_template_kwargs": {"enable_thinking": False},
+                **shape}
+    return {**shape, "messages": plain, "stream": True, "max_tokens": THINKING + int(words * TOKENS_PER_WORD * SPARE)}
 
 
 class Downloads:
@@ -133,7 +152,7 @@ class Downloads:
             part = part_of(file_of(model, settings))
             arrived = part.stat().st_size if part.is_file() else 0
             rows.append({"id": model.id, "name": model.name, "licence": model.licence, "test": model.test, "size": model.size, "arrived": arrived, "downloading": active == model.id,
-                         "downloaded": downloaded(model, settings), "memory": round(model.needs(USUAL) / 1024), "strong": room(found, model) >= USUAL // 2})
+                         "downloaded": downloaded(model, settings), "memory": round((model.needs(USUAL) + CARD_MB) / 1024), "strong": room(found, model) >= USUAL // 2})
         return {"models": rows, "folder": str(folder(settings)), "own_folder": bool(settings.local_folder), "program": program, "memory": round(sum(memory for _, memory in found) / 1024), "error": error}
 
     def active(self):

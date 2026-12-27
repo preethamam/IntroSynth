@@ -9,9 +9,11 @@ from ..settings import Settings
 from . import local, openrouter
 from .check import cited, clean
 from .closeness import Closeness
-from .estimate import REWRITE_READS, REWRITE_THINKING, ROUNDS, estimate, rewrite_words
+from .estimate import CHECK_BATCH, INSTRUCTIONS, REWRITE_READS, REWRITE_THINKING, ROUNDS, checks, estimate, rewrite_words
 from .original import make_original
+from .parts import Unusable, write_parts
 from .prompts import messages, read_rewritten, rewrite_messages
+from .support import make_supported
 from .writer import THINKING, DraftError, body, write
 
 SAVE_EVERY = 5.0  # seconds, so that little is lost if the computer fails
@@ -20,6 +22,33 @@ NEEDS_MARK = ("anthropic/",)  # these reuse the material only if it is marked
 
 class Busy(Exception):
     """Other drafts are being written."""
+
+
+class _Stopped(Exception):
+    """The user has stopped the run."""
+
+
+class _Later:
+    """A local model that is started when it is first needed."""
+
+    def __init__(self, make):
+        self._make, self._lock, self._writer, self._error = make, threading.Lock(), None, None
+
+    def write(self, *args):
+        with self._lock:
+            if self._error:
+                raise self._error
+            if self._writer is None:
+                try:
+                    self._writer = self._make().__enter__()
+                except DraftError as error:
+                    self._error = error
+                    raise
+        return self._writer.write(*args)
+
+    def close(self):
+        if self._writer:
+            self._writer.close()
 
 
 class DraftRuns:
@@ -61,7 +90,13 @@ class DraftRuns:
     def _run(self, project, material, model, options, key, limit, ids):
         try:
             if not model.get("local"):
-                self._write_all(project, material, model, options, key, limit, ids, self._write)
+                checker = model.get("checker")
+                helper = _Later(lambda: self._local_writer(checker, local.CHECK_TOKENS, len(ids), self._stop)) if checker else None
+                try:
+                    self._write_all(project, material, model, options, key, limit, ids, self._write, helper.write if helper else None)
+                finally:
+                    if helper:
+                        helper.close()
                 return
             tokens = sum(part["tokens"] for part in estimate(model, material, options["prompt"], 1, options["words"])["parts"])
             with self._local_writer(model["id"], tokens, len(ids), self._stop) as writer:
@@ -73,10 +108,14 @@ class DraftRuns:
             with self._lock:
                 self._state.update(active=False, stopping=False)
 
-    def _write_all(self, project, material, model, options, key, limit, ids, write):
+    def _write_all(self, project, material, model, options, key, limit, ids, write, check_write=None):
+        """check_write: a model on this computer that checks the citations of an online draft."""
+        here = bool(model.get("local") or check_write)  # the check costs nothing
+        check_write = check_write or write
         expected = estimate(model, material, options["prompt"], 1, options["words"])
         sent = sum(part["tokens"] for part in expected["parts"] if part["name"] in ("introductions", "works", "prompt"))
         again = sum(part["cost"] for part in expected["parts"] if part["name"] in ("close", "rewriting")) / ROUNDS
+        checking = sum(part["cost"] for part in expected["parts"] if part["name"] in ("evidence", "checking"))
         session, spent = uuid.uuid4().hex, []
         known = set(cited(material.list))  # not all works of the project: the model can only know those that it was given
         closeness = self._closeness([source.text for source in material.sentences])
@@ -86,10 +125,19 @@ class DraftRuns:
 
         reading = threading.Event()  # the first draft has begun: the others can now reuse what the model has read
 
-        def rewriter(draft_id, cost):
-            """Has sentences rewritten and adds the cost to that of the draft. Gives None if that is not possible: the draft is then kept as it is."""
-            def rewrite(chosen):
+        def helpers(draft_id, cost):
+            """Two functions that improve the text and add their cost to that of the draft: one has sentences rewritten, one asks about citations.
+            They give None if that is not possible: the draft is then kept as it is."""
+            adding = threading.Lock()
+
+            def add(result, planned):
                 nonlocal cost
+                with adding:
+                    spent.append(planned if result["cost"] is None else result["cost"])
+                    cost = None if cost is None or result["cost"] is None else cost + result["cost"]
+                    project.save_draft(draft_id, cost=cost)
+
+            def rewrite(chosen):
                 if self._stop.is_set() or sum(spent) + again > limit:
                     return None
                 try:
@@ -97,11 +145,45 @@ class DraftRuns:
                     result = write(key, content, self._stop, lambda: None, lambda _: None, openrouter.ask)
                 except DraftError:
                     return None
-                spent.append(again if result["cost"] is None else result["cost"])
-                cost = None if cost is None or result["cost"] is None else cost + result["cost"]
-                project.save_draft(draft_id, cost=cost)
+                add(result, again)
                 return read_rewritten(result["text"]) if result["finish"] == "stop" else None
-            return rewrite
+
+            def check(content, form, words):
+                if self._stop.is_set() or not here and sum(spent) + checking / 4 > limit:
+                    return None
+                try:
+                    content = local.body(content, words, form) if here else body(model, content, words, sum(len(part["content"]) for part in content) // 3 + INSTRUCTIONS, uuid.uuid4().hex, REWRITE_THINKING)
+                    result = check_write(key, content, self._stop, lambda: None, lambda _: None, openrouter.ask)
+                except DraftError:
+                    return None
+                if not here:
+                    add(result, checking / 4)
+                return result["text"] if result["finish"] == "stop" else None
+
+            return rewrite, check
+
+        def in_parts(on_text):
+            """A draft by a small model on this computer. It gives the same as write."""
+            text = ""
+
+            def ask(rules, task, form, length=600):
+                content = local.body([{"role": "system", "content": rules}, {"role": "user", "content": task}], length, form, thinking=True)
+                result = write(key, content, self._stop, reading.set, lambda _: None, openrouter.ask)
+                if result["finish"] == "stopped":
+                    raise _Stopped
+                return result["text"] if result["finish"] == "stop" else ""
+
+            def show(new):
+                nonlocal text
+                text = new
+                on_text(new)
+
+            try:
+                return {"text": write_parts(material, options["prompt"], options["words"], ask, closeness.alike, show), "finish": "stop", "cost": 0.0}
+            except _Stopped:
+                return {"text": text, "finish": "stopped", "cost": 0.0}
+            except Unusable:
+                raise DraftError("The model could not plan this text. Try again, or choose another model.") from None
 
         def one(number, draft_id):
             last = time.monotonic()
@@ -119,10 +201,13 @@ class DraftRuns:
                     raise DraftError("Stopped before it was begun. It has cost nothing.")
                 if sum(spent) + expected["cost"] > limit:
                     raise DraftError("Not written, because the drafts before it have used up your spending limit.")
+                if model.get("parts"):
+                    self._finish(project, material, draft_id, in_parts(on_text), known, closeness, options["words"], here, *helpers(draft_id, 0.0))
+                    return
                 content = request(messages(material, options["prompt"], options["words"], number, len(ids), cache=len(ids) > 1 and model["id"].startswith(NEEDS_MARK)), options["words"], sent, session)
                 result = write(key, content, self._stop, reading.set, on_text, openrouter.ask)
                 spent.append(expected["cost"] if result["cost"] is None else result["cost"])
-                self._finish(project, material, draft_id, result, known, closeness, options["words"], rewriter(draft_id, result["cost"]))
+                self._finish(project, material, draft_id, result, known, closeness, options["words"], here, *helpers(draft_id, result["cost"]))
             except DraftError as error:
                 project.save_draft(draft_id, state="stopped" if self._stop.is_set() else "failed", error=str(error))
             except Exception as error:
@@ -141,14 +226,18 @@ class DraftRuns:
         finally:
             closeness.close()
 
-    def _finish(self, project, material, draft_id, result, known, closeness, words, rewrite):
+    def _finish(self, project, material, draft_id, result, known, closeness, words, here, rewrite, check):
         project.save_draft(draft_id, text=result["text"], cost=result["cost"])  # it is paid, so keep it whatever happens next
         text, problems = clean(result["text"], known)
         if text:
             with self._lock:
                 self._state["checking"].add(draft_id)
-            text, more = make_original(text, material, closeness, words, rewrite if result["finish"] == "stop" else lambda _: None)
-            problems += more
+            whole, notes = result["finish"] == "stop", {}
+            if whole:
+                most, corrected = (None, None) if here else checks(words)
+                text, notes = make_supported(text, material.about, check, local.CHECK_BATCH if here else CHECK_BATCH, most, corrected)
+            text, more = make_original(text, material, closeness, words, rewrite if whole else lambda _: None, notes)
+            problems += ([notes[None]] if None in notes else []) + more
         state, error = "done", ""
         if result["finish"] == "stopped":
             state, error = "stopped", "You stopped this draft."

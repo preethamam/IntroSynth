@@ -18,11 +18,12 @@ interface Model {
   best_value: boolean; // no cheaper model is as good
 }
 
-const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source (at most)" };
+const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source (at most)", evidence: "What your papers say about the cited works, to check the citations (at most)", checking: "Checking and correcting citations (at most)" };
 
 interface Options {
   where: "online" | "local"; // who writes
   model: string;
+  here: string; // the model on this computer
   prompt: string;
   drafts: number;
   words: number;
@@ -61,7 +62,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   useKeptScroll(`scroll:${id}/drafts`, true, box);
   const here = useLocalModels();
   const { data: key } = useData<{ saved: boolean }>("openrouter/key");
-  const [options, setOptions] = useState<Options>({ where: "online", model: "", prompt: PROMPT, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: PROMPT, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [note, setNote] = useState("");
   const [sort, setSort] = useState<Sort>(recall("models:sort") ?? { by: "quality", down: true });
@@ -75,8 +76,9 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   const usable = models.filter((one) => one.fits);
   // Until the user chooses: the best model within the limit
   const suggested = usable.find((one) => one.cost <= estimate!.limit) ?? usable.at(-1);
-  const model = (local ? models[0] : models.find((one) => one.id === options.model)) ?? suggested;
-  const file = here.data?.models.find((one) => model?.id === `local/${one.id}`); // of the model on this computer
+  const files = here.data?.models ?? []; // of the models on this computer
+  const file = files.find((one) => one.id === options.here) ?? files.find((one) => one.downloaded && one.strong) ?? files.find((one) => one.strong) ?? files[0];
+  const model = local ? models.find((one) => one.id === `local/${file?.id}`) : models.find((one) => one.id === options.model) ?? suggested;
   const rows = models.filter((one) => one.first || one === model || level === 2 || (level === 1 && one.frontier)).sort((a, b) => ORDER[sort.by](a, b) * (sort.down ? -1 : 1));
 
   const change = (part: Partial<Options>) => {
@@ -201,9 +203,9 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           </div>
         </div>
         <p className="quiet" id="where-hint">
-          {local ? "Free, and your text stays on this computer. It needs a strong graphics card and takes longer than most online models." : "A choice of many models, for any computer. You pay for each draft, and the introductions of your papers are sent to the company that runs the model."}
+          {local ? "Free, and your text stays on this computer. It needs an NVIDIA graphics card and takes longer than most online models." : "A choice of many models, for any computer. You pay for each draft, and the introductions of your papers are sent to the company that runs the model."}
         </p>
-        {local && <LocalModels found={here} />}
+        {local && <LocalModels found={here} chosen={file?.id} choose={(name) => change({ here: name })} />}
       </section>
       {estimate && !local && ready > 0 && (
         <section className="panel">
@@ -264,7 +266,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
             {model.name} reads {estimate.papers === 1 ? "1 paper" : `${estimate.papers} papers`} and writes {drafts} on this computer. Each draft takes several minutes. If your graphics cards have room, several drafts are written at the same time.
           </p>
           <p className="quiet">Nothing is sent over the internet. You can use the app meanwhile, but other programs that need the graphics card may be slow.</p>
-          {!model.fits && <p className="notice bad">This is too much text for the graphics memory of this computer. Leave out some papers, or choose an online model.</p>}
+          {!model.fits && <p className="notice bad">This is too much text for the graphics memory of this computer. Leave out some papers, or choose another model.</p>}
           {estimate.to_review > 0 && <p className="notice warn">Papers still to review: {estimate.to_review}. They are not used.</p>}
           {list?.busy && <p className="notice warn">Drafts are being written. You can start new ones when they are finished.</p>}
           {refused && <p className="notice bad" role="alert">{refused}</p>}

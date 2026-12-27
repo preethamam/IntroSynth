@@ -109,12 +109,14 @@ def test_a_long_text_can_cost_more():
 
 
 def test_estimate():
-    model = {"context": 100_000, "thinks": False, "prices": [{"from": 0, "read": 1e-6, "write": 1e-5}]}
+    model = {"context": 100_000, "thinks": False, "checker": "local/small", "prices": [{"from": 0, "read": 1e-6, "write": 1e-5}]}
     result = estimate(model, Material("x" * 32_000, "", 2, 5), "", 3, 1000)
     assert result["fits"] and [(part["name"], part["tokens"]) for part in result["parts"]] == [("introductions", 10_000), ("prompt", 1500), ("close", 6000), ("draft", 1700), ("rewriting", 680)]
     assert sum(part["cost"] for part in result["parts"]) == result["cost"] and (result["read_price"], result["write_price"]) == pytest.approx((1, 10))
     assert result["cost"] == pytest.approx(3 * (0.0175 + 0.0238))
     assert estimate({**model, "thinks": True}, Material("x" * 32_000, "", 2, 5), "", 3, 1000)["cost"] > result["cost"]
+    checked = estimate({**model, "checker": ""}, Material("x" * 32_000, "", 2, 5), "", 3, 1000)  # by the online model
+    assert checked["cost"] > result["cost"] and checked["fits"] and {part["name"] for part in checked["parts"]} - {part["name"] for part in result["parts"]} == {"evidence", "checking"}
     assert not estimate(model, Material("x" * 400_000, "", 2, 5), "", 1, 1000)["fits"]
 
 

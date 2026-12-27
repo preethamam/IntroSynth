@@ -255,7 +255,7 @@ def test_write_read_and_delete(app, project):
     app.runs.wait(10)
     found = app.get(ADDRESS).json()
     assert [row["id"] for row in found["drafts"]] == ids[::-1] and not found["active"] and not found["busy"]
-    assert (found["drafts"][0]["state"], found["drafts"][0]["words"], found["drafts"][0]["cost"]) == ("done", 2, 0.01)
+    assert (found["drafts"][0]["state"], found["drafts"][0]["words"], found["drafts"][0]["cost"]) == ("done", 2, 0.02)  # the draft and the check of its citation
     assert app.get(f"{ADDRESS}/{ids[0]}").json()["prompt"] == "Cracks"
     assert app.delete(f"{ADDRESS}/{ids[0]}").status_code == 200 and app.get(f"{ADDRESS}/{ids[0]}").status_code == 404
 

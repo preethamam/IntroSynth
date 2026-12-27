@@ -90,13 +90,13 @@ How to use it: [APP.md](APP.md)
 - [ ] Tune drafts with follow-up prompts in a box below the draft, with a separate spending limit
 - [ ] Test the best models on the task itself: the same papers for each, scored on correct citations, coverage and writing. Show this score in the app
 - [ ] Match the author's writing style
-- [ ] Check every citation against its source
+- [x] Check every citation against its source, correct what the source does not support, and show what is still in doubt (in a test with 152 citations marked by hand, 16 of 17 wrong ones found and 17 of 107 right ones doubted)
 - [x] **Very important:** find sentences that copy a source or stay too close to it, have them rewritten and check again
 - [x] **Very important:** test the rewriting with real models (14 introductions: 77 of about 820 sentences were too close to a source, 21 after the rewriting; all citations and numbers kept)
 - [ ] **Very important:** get the sentences that are still too close down to as near to none as possible
 - [ ] **Very important:** write drafts offline and free, without an online model: original sentences with right citations, no copied text. 
   - [x] Compare free models. The encoder-decoder models for long texts (LED, LongT5, PRIMERA) copied sentences and cited nothing, so they are out. Of eight open language models, only Qwen3.8 27B was good enough: with 15 and 66 papers, 37 of 45 checked citations right, 4 partly, 4 wrong, and no copied sentence left
-  - [ ] A model for ordinary computers, with less than 16 GB of graphics memory. First try: writing part by part, each from only the papers it needs, helps Gemma 4 E4B (12 of 15 citations right, 3 partly, before 8), but its text still repeats itself. It does not help Qwen3.5 9B
+  - [x] A model for ordinary computers, with less than 16 GB of graphics memory: Gemma 4 E4B, about 5 GB. It writes part by part, each part with a fixed task and from only the papers it needs, and a part that repeats earlier text is written again. After the citation check, 37 of 46 citations from two sets of papers were right, 7 partly and 2 wrong; the app had pointed out both wrong ones
 - [x] Let the user choose on the **New drafts** page who writes: an online model, or a model on this computer. The app downloads the local model after one click
 
 ## 6. Edit and export

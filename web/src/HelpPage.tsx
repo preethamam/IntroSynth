@@ -84,7 +84,7 @@ const TOPICS: Topic[] = [
     title: "Write drafts",
     text: [
       "You choose who writes:",
-      ["**Online model:** a choice of many models, for any computer. You pay the company OpenRouter for each draft and need an OpenRouter key, which you enter once on the **Settings** page.", "**Model on this computer:** free, and nothing is sent. It needs NVIDIA graphics cards with about 20 GB of memory together, and one large download of 17 GB."],
+      ["**Online model:** a choice of many models, for any computer. You pay the company OpenRouter for each draft and need an OpenRouter key, which you enter once on the **Settings** page.", "**Model on this computer:** free, and nothing is sent. It needs an NVIDIA graphics card. **Gemma 4 E4B** is small: it needs a card with 6 to 8 GB of memory and a download of 5 GB. **Qwen3.8 27B** is larger: it needs about 21 GB, on one card or several together, and a download of 17 GB."],
       ["Press **New drafts**, above the list of papers.", "Describe your topic, your contributions, and what to stress or leave out.", "Choose the number of drafts and their length.", "Choose who writes. For online models, the app shows what the drafts will cost. For the model on this computer, press **Download** the first time.", "Press **Write**. Nothing is sent or paid before that."],
       "Only papers in the list **Ready** are used. The drafts appear in the list **Drafts**, and you can read them while they are being written. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.",
     ],
@@ -95,10 +95,11 @@ const TOPICS: Topic[] = [
     title: "Check a draft",
     text: [
       "Models make mistakes, so check a draft before you use it.",
-      ["Click a citation to see what your papers say about that work. The PDF opens beside the draft. The sentences most like the draft come first.", "**To check in this draft** lists what the app found by itself: citations of works that the model invented, citations in a form that the app can't check, sentences that are too close to a paper, and sentences that the app had rewritten for that reason.", "**References**, above the text, lists all cited works.", "**Delete** removes the draft forever."],
+      ["Click a citation to see what your papers say about that work. The PDF opens beside the draft. The sentences most like the draft come first.", "**To check in this draft** lists what the app found by itself: citations of works that the model invented, citations in a form that the app can't check, citations that may not fit their sentence, sentences that are too close to a paper, and sentences that the app had corrected or rewritten.", "**References**, above the text, lists all cited works.", "**Delete** removes the draft forever."],
       "The app compares every sentence with the introductions of your papers. It finds copied words and also sentences in which only some words were swapped or moved. The model writes these anew, and the app checks them again. This is part of the cost that you saw before the run.",
       "The app knows only your papers. Before you submit the text, have it checked with the plagiarism service of your university or journal.",
-      "The app does not check whether a source really supports the sentence. Compare the two yourself.",
+      "The app also compares every citation with what your papers say about the cited work. If the work does not support the sentence, the model corrects the sentence or takes the citation out. What is still in doubt is listed with the reason.",
+      "This check is good, but not perfect: it can miss a wrong citation or doubt a right one. So compare the sentences with their sources yourself. The check is free if a model for this computer is downloaded, also for online drafts. Otherwise the online model does it, and the cost is part of what you saw before the run.",
     ],
   },
   {

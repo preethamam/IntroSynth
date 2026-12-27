@@ -112,7 +112,7 @@ export function DraftView({ project, row, layout, stopping, refresh }: Props) {
               </button>
             </div>
             <span className="quiet" role="status">
-              {writing ? (stopping ? "Stopping…" : row.checking ? "Checking that every sentence is original…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words.toLocaleString()} words. ${draft.cost === 0 ? "Written on this computer, free" : `Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}`}
+              {writing ? (stopping ? "Stopping…" : row.checking ? "Checking citations and originality…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words.toLocaleString()} words. ${draft.cost === 0 ? "Written on this computer, free" : `Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}`}
             </span>
             {writing ? (
               <button className="push" disabled={stopping} data-tip="Stop all drafts of this run. What is written so far is kept. An online model must be paid for it." onClick={() => act(() => ask("drafts/stop", "POST"))}>
@@ -140,7 +140,7 @@ export function DraftView({ project, row, layout, stopping, refresh }: Props) {
               <>
                 {draft.problems.length > 0 && (
                   <details className="problems" open>
-                    <summary data-tip="What the app found by itself, such as invented citations and sentences that are too close to a paper">To check in this draft ({draft.problems.length})</summary>
+                    <summary data-tip="What the app found by itself, such as doubtful citations and sentences that are too close to a paper">To check in this draft ({draft.problems.length})</summary>
                     <ul>
                       {[...new Set(draft.problems.map((problem) => problem.message))].map((message) => (
                         <li key={message}>
@@ -148,6 +148,12 @@ export function DraftView({ project, row, layout, stopping, refresh }: Props) {
                           {draft.problems.map((problem, i) => problem.message === message && problem.text && (
                             <div key={i} className="found">
                               <q>{problem.text}</q>
+                              {problem.works?.map(({ work, verdict, reason }) => numbers.has(work) && (
+                                <p key={work} className="quiet">
+                                  <button className="cite" data-tip={`${inShort(draft.works[work])}\nClick to see what your papers say about it.`} aria-pressed={chosen?.place === `p${i}/${work}`} onClick={() => setChosen({ work, place: `p${i}/${work}`, claim: problem.text })}>[{numbers.get(work)}]</button>{" "}
+                                  {verdict === "no" ? "Does not seem to fit." : "Fits only partly."} {reason.replace(/\[?\bW(\d+)\b\]?/g, (_, id) => (numbers.has(Number(id)) ? `[${numbers.get(Number(id))}]` : "another work"))}
+                                </p>
+                              ))}
                               {problem.source && (
                                 <p className="quiet">
                                   Your paper says: “{problem.source.text}”{" "}

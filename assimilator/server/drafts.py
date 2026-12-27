@@ -54,6 +54,11 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
         except OpenRouterError as error:
             raise HTTPException(502, str(error)) from None
 
+    def online(settings):
+        """The online models. checker: the local model that checks their citations for nothing, if there is one."""
+        found = local.checker(settings)
+        return [{**model, "checker": found} for model in or_message(models.all)]
+
     @routes.get("/openrouter/key")
     def key():
         """Whether there is a key. The key itself never goes back to the pages."""
@@ -72,7 +77,7 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
     @routes.post("/projects/{project_id}/estimate")
     def estimate_run(project_id: str, options: EstimateOptions):
         project, settings = project_of(project_id), Settings.load()
-        offer, limit = local.offer(settings) if options.where == "local" else or_message(models.all), settings.draft_limit
+        offer, limit = local.offer(settings) if options.where == "local" else online(settings), settings.draft_limit
         found = summary(project_id)
         material = usable(project, found)
         rows = rank(offer, material, options.prompt, options.drafts, options.words, limit)
@@ -89,7 +94,7 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
         material = usable(project, summary(project_id))
         if not material.papers:
             raise HTTPException(409, "No paper is ready yet. Read and review your papers first.")
-        model = next((model for model in (local.offer(settings) if here else or_message(models.all)) if model["id"] == options.model), None)
+        model = next((model for model in (local.offer(settings) if here else online(settings)) if model["id"] == options.model), None)
         if model is None:
             raise HTTPException(409, "This model is not offered any more. Choose another one.")
         if here and not (settings.has_paddle(True) and local.downloaded(local.find(options.model), settings)):

@@ -85,7 +85,9 @@ A project in the trash stays there until you choose **Delete forever**. This del
 You choose who writes the drafts:
 
 - **Online model:** a model on the internet, through [OpenRouter](https://openrouter.ai), which you pay directly. You need an OpenRouter key.
-- **Model on this computer:** Qwen3.8 27B (Apache 2.0), free and without the internet. It needs Windows, NVIDIA graphics cards with about 20 GB of memory together for 15 papers (more for more papers), and one download of 17 GB. You can keep the model on another drive. The app was tested with it on four cards of 20 GB; it starts the model several times if there is room, so that several drafts are written at the same time.
+- **Model on this computer:** free and without the internet. It needs Windows and NVIDIA graphics cards. You can keep the models on another drive. The app starts the model several times if there is room, so that several drafts are written at the same time. It was tested on four cards of 20 GB. There are two models, both under the Apache 2.0 licence:
+  - **Gemma 4 E4B:** a download of 5 GB and about 5 GB of graphics memory for 15 papers. It writes part by part, because small models repeat themselves in a long text. It can't read very many papers at once: 65 were too many.
+  - **Qwen3.8 27B:** a download of 17 GB and about 21 GB of graphics memory, on one card or several together.
 
 1. Press **New drafts**, above the list of papers, and describe your topic, your contributions and what to stress.
 2. Choose the number of drafts and their length, then who writes. For online models, the app ranks the models by quality and cost and shows what the run will cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter.
@@ -93,11 +95,13 @@ You choose who writes the drafts:
 4. Read the drafts in the list **Drafts**. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.
 5. Click a citation to see what your papers say about that work, with the PDF beside the draft.
 
-**To check in this draft** lists invented works, citations in a form that the app can't check, sentences that are too close to a paper, and sentences that were rewritten for that reason.
+**To check in this draft** lists invented works, citations in a form that the app can't check, citations that may not fit their sentence, sentences that are too close to a paper, and sentences that were corrected or rewritten.
 
 The app compares every sentence with the introductions of your papers: 8 or more equal words in a row, and sentences in which only some words were swapped or moved. The model writes such sentences anew, at most twice, and the app checks them again. The cost is part of the estimate. The app knows only your papers, so have the final text checked with the plagiarism service of your university or journal.
 
-The app does not check whether a source really supports a sentence, so compare the two yourself.
+The app also compares every citation with what the papers of the project say about the cited work: the introduction of the work itself, if it is one of your papers, and the sentences that cite it. If the evidence does not support the sentence, the model corrects the sentence or takes out the citation, and the app checks the new sentence again. A correction can't add works or numbers. What is still in doubt is listed with the reason. In a test with 152 citations marked by hand, Gemma 4 E4B found 16 of 17 wrong citations and doubted 17 of 107 right ones. So the check can miss a wrong citation: compare important sentences with their sources yourself.
+
+A model on this computer does this check for nothing, also for online drafts, if one is downloaded. Otherwise the online model does it, and the cost is part of the estimate.
 
 ## Lists of papers
 
