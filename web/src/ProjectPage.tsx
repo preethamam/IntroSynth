@@ -19,7 +19,13 @@ interface Props {
 
 export function ProjectPage({ id, tab, job, refreshJob }: Props) {
   const { data: project, error, refresh } = useData<Project>(`projects/${id}`);
-  const { data: system } = useData<System>("system");
+  const { data: system, refresh: refreshSystem } = useData<System>("system");
+  const installing = system?.setup.active;
+  useEffect(() => {
+    if (!installing) return;
+    const timer = setInterval(refreshSystem, 3000);
+    return () => clearInterval(timer);
+  }, [installing, refreshSystem]);
   const [chosenMode, setMode] = useState(recall<Mode>(`mode:${id}`));
   const [search, setSearch] = useState(recall<string>(`search:${id}`) ?? "");
   useKeptScroll(`scroll:${id}/${tab ?? ""}`, project !== null);
@@ -57,7 +63,7 @@ export function ProjectPage({ id, tab, job, refreshJob }: Props) {
   const rows = papers.filter((paper) => paper.category === shown && words.every((word) => `${paper.title} ${paper.file}`.toLowerCase().includes(word)));
   // Previous and Next go through the papers that are in the list now, also after some have been settled
   const startRound = () => remember(`round:${id}/${shown}`, papers.filter((paper) => paper.category === shown).map((paper) => paper.id));
-  const cannotRead = system && !system.docling && !system.paddle;
+  const cannotRead = system && (installing || (!system.docling && !system.paddle));
 
   return (
     <main className="page">
@@ -77,7 +83,7 @@ export function ProjectPage({ id, tab, job, refreshJob }: Props) {
                   {(["auto", "best", "faster"] as const).map((name) => (
                     <option key={name} value={name} disabled={name === "best" && system?.paddle === false}>
                       {MODES[name]}
-                      {name === "best" && system?.paddle === false ? " (not set up)" : ""}
+                      {name === "best" && system?.paddle === false ? " (not installed)" : ""}
                     </option>
                   ))}
                 </select>
@@ -91,7 +97,8 @@ export function ProjectPage({ id, tab, job, refreshJob }: Props) {
             {papers.length > 0 && mode !== project.mode && (
               <p className="notice warn">With another mode, papers that you have not reviewed or edited are read again.</p>
             )}
-            {cannotRead && <p className="notice bad">No reading tool is set up on this computer.</p>}
+            {installing && <p className="notice warn">The app is still installing its reading tools. You can start when they are ready.</p>}
+            {cannotRead && !installing && <p className="notice bad">The reading tools are not installed. See the Projects page.</p>}
             {mine && job.error && <p className="notice bad">{job.error}</p>}
             {mine && !job.error && job.message && <p>{job.message}.</p>}
           </>

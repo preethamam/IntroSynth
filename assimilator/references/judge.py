@@ -17,7 +17,7 @@ BATCH = 32
 
 def score(pairs, settings, log=None):
     """One score per pair, or None if the model can't be used on this computer."""
-    environment = {**os.environ, "PYTHONPATH": str(SOURCE), "PYTHONUTF8": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "CUDA_VISIBLE_DEVICES": ""}
+    environment = {**os.environ, "PYTHONPATH": str(SOURCE), "PYTHONUTF8": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "CUDA_VISIBLE_DEVICES": "", **settings.environment(settings.docling_python)}
     hidden = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
     command = [settings.docling_python, "-m", "assimilator.references.judge", str(settings.threads())]
     try:

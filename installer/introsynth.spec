@@ -7,7 +7,7 @@ work = Path(workpath).parents[1]
 uv = "uv.exe" if sys.platform == "win32" else "uv"
 package = root / "assimilator"
 # The reading tool runs in its own Python and needs the package as files
-source = [(str(path), str(Path("source") / path.parent.relative_to(root))) for path in [*package.rglob("*.py"), package / "readers" / "versions.txt", package / "readers" / "sample.pdf"]]
+source = [(str(path), str(Path("source") / path.parent.relative_to(root))) for path in [*package.rglob("*.py"), *(package / "readers").glob("*versions.txt"), package / "readers" / "downloads.json", package / "readers" / "sample.pdf"]]
 
 analysis = Analysis(
     [str(root / "installer" / "launcher.py")],

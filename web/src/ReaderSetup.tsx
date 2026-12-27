@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { ask, type System, useData } from "./api";
 
-/** Offers to download the reading tool while there is none on this computer. */
-export function ReaderSetup() {
+/** Shows how the installation of the reading tools is going. The app starts it by itself. */
+export function ReaderSetup({ repair = false }: { repair?: boolean }) {
   const { data: system, refresh } = useData<System>("system");
   const [problem, setProblem] = useState("");
   const active = system?.setup.active;
@@ -11,7 +11,7 @@ export function ReaderSetup() {
     const timer = setInterval(refresh, 2000);
     return () => clearInterval(timer);
   }, [active, refresh]);
-  if (!system || ((system.docling || system.paddle) && !active)) return null;
+  if (!system) return null;
 
   const send = async (address: string) => {
     setProblem("");
@@ -22,27 +22,47 @@ export function ReaderSetup() {
     }
     await refresh();
   };
-  const { message, error, seconds } = system.setup;
+  const { error, stopped, seconds, gigabytes, parts } = system.setup;
+  const failed = parts.some((part) => part.state === "failed");
+  if (!active && !error && !failed && (system.docling || system.paddle)) {
+    return repair ? (
+      <div className="row">
+        <button onClick={() => window.confirm("Download and install the reading tools again? This takes several minutes. Your projects stay as they are.") && send("reader?again=true")}>Repair</button>
+        <span className="quiet">Only if papers can't be read: installs the reading tools again.</span>
+        {problem && <span className="error" role="alert">{problem}</span>}
+      </div>
+    ) : null;
+  }
   return (
     <section className="panel">
-      <h2>Install the reading tool</h2>
+      <h2>{active ? "Getting ready" : stopped ? "The installation was stopped" : "The installation is not complete"}</h2>
       <p>
-        The app needs the free program Docling to read papers. This happens only once, and takes {system.gpus.length ? "several GB of disk space, because your graphics card needs extra files" : "a few GB of disk space"}. Your papers stay on this computer.
+        {active
+          ? "The app is installing its reading tools. This happens only once and takes about 15 minutes, or longer with a slow internet connection. You don't need to do anything, and you can already make a project below."
+          : "The app needs its reading tools to read papers. Check your internet connection, then try again. It continues where it stopped."}
       </p>
-      {active ? (
-        <div className="row">
-          <span role="status">
-            {message} ({Math.floor(seconds / 60)} min {seconds % 60} s)
-          </span>
-          <button onClick={() => send("reader/stop")}>Stop</button>
-        </div>
-      ) : (
-        <div className="row">
+      <ul>
+        {parts.map((part) => (
+          <li key={part.name}>
+            {part.title}: {part.message}
+            {part.error && <span className="error">{part.error}</span>}
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        {active ? (
+          <>
+            <span role="status">
+              {Math.floor(seconds / 60)} min {seconds % 60} s, {gigabytes.toFixed(1)} GB so far
+            </span>
+            <button onClick={() => send("reader/stop")}>Stop</button>
+          </>
+        ) : (
           <button className="main" onClick={() => send("reader")}>
-            {error || message === "Stopped" ? "Try again" : "Install"}
+            Try again
           </button>
-        </div>
-      )}
+        )}
+      </div>
       {(error || problem) && (
         <p className="error" role="alert">
           {problem || error}

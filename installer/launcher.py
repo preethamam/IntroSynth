@@ -58,7 +58,7 @@ if __name__ == "__main__":
         if sys.platform == "win32":
             import ctypes
 
-            mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "AssimilatorApp")  # tells the installer that the app is open
+            mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "IntroSynthApp")  # tells the installer that the app is open
         sys.argv.append("app")
     from assimilator.__main__ import main
 

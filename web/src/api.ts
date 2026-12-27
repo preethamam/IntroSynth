@@ -119,7 +119,15 @@ export interface System {
   threads: number;
   docling: boolean;
   paddle: boolean;
-  setup: { active: boolean; message: string; error: string; seconds: number }; // the download of the reading tool
+  setup: {
+    // the installation of the reading tools
+    active: boolean;
+    stopped: boolean;
+    error: string;
+    seconds: number;
+    gigabytes: number;
+    parts: { name: string; title: string; state: "working" | "ready" | "failed"; message: string; error: string }[];
+  };
   preferences: Preferences;
 }
 

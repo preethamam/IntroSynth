@@ -1,3 +1,6 @@
+import hashlib
+import http.server
+import json
 import re
 import sqlite3
 import subprocess
@@ -5,12 +8,14 @@ import sys
 import threading
 import time
 import urllib.request
+import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
 
 from assimilator.engine import Result, extract_folder
 from assimilator.extraction.checks import Flag
+from assimilator.readers.setup import ReaderSetup, programs
 from assimilator.references.bibliography import Entry
 from assimilator.references.citations import link
 from assimilator.references.engine import link_project
@@ -19,7 +24,7 @@ from assimilator.server.app import create_app
 from assimilator.server.jobs import Jobs
 from assimilator.server.library import Library
 from assimilator.server.run import running, running_file, serve
-from assimilator.settings import Settings, reader_python
+from assimilator.settings import Settings, mark_ready, move_old_folder, reader_python, ready, recipe
 from assimilator.store import Project
 
 from fake import BODY, FakeClient, make_pdf, paper_markdown
@@ -29,9 +34,10 @@ HOME = "http://127.0.0.1:5000"
 
 @pytest.fixture(autouse=True)
 def settings(tmp_path, monkeypatch):
-    monkeypatch.setenv("ASSIMILATOR_SETTINGS", str(tmp_path / "settings.json"))
+    monkeypatch.setenv("INTROSYNTH_SETTINGS", str(tmp_path / "settings.json"))
     monkeypatch.setattr(Settings, "has_docling", lambda self: True)
-    monkeypatch.setattr("assimilator.settings._ask_nvidia", lambda field: [("0", "Card"), ("1", "Card")] if field == "name" else [("0", "9000"), ("1", "20000")])
+    for place in ("assimilator.settings", "assimilator.readers.setup"):
+        monkeypatch.setattr(f"{place}._ask_nvidia", lambda field: [("0", "Card"), ("1", "Card")] if field == "name" else [("0", "9000"), ("1", "20000")])
 
 
 @pytest.fixture
@@ -56,7 +62,7 @@ def client(tmp_path):
 
     library = Library(tmp_path / "projects")
     app = create_app(library, "secret", Jobs(library, extract, offline_link))
-    with TestClient(app, base_url=HOME, cookies={"assimilator": "secret"}) as client:
+    with TestClient(app, base_url=HOME, cookies={"introsynth": "secret"}) as client:
         client.jobs, client.library = app.state.jobs, library
         yield client
     library.close()
@@ -340,33 +346,119 @@ def test_papers_need_a_reading_tool(client, folder, monkeypatch):
     assert answer.status_code == 409 and "not installed" in answer.json()["detail"]
 
 
-def install(client, monkeypatch, program):
-    """Run the setup with a small Python program in the place of every step."""
-    monkeypatch.setattr("assimilator.readers.setup.find_uv", lambda: "uv")
-    monkeypatch.setattr("assimilator.readers.setup.FREE_GB", 0)
+READS = """import sys; print('{"markdown": "Cracks in old walls"}')"""
+
+
+def install(client, monkeypatch, program, address="/api/reader"):
+    """Run the setup with a small Python program in the place of every step, and without downloads."""
+    calls = []
     real = subprocess.Popen
-    monkeypatch.setattr("assimilator.readers.setup.subprocess.Popen", lambda command, **options: real([sys.executable, "-c", program], **options))
-    assert client.post("/api/reader").json()["active"]
-    client.app.state.setup.wait(30)
-    return client.get("/api/system").json()["setup"]
+
+    def start(command, **options):
+        calls.append(command)
+        python = reader_python("paddle" if "paddle" in " ".join(command) else "docling")
+        python.parent.mkdir(parents=True, exist_ok=True)
+        python.touch()
+        return real([sys.executable, "-c", program(command) if callable(program) else program], **options)
+
+    def download(self, file, target):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(target, "w") as archive:
+            archive.writestr("llama-server.exe", "")
+
+    monkeypatch.setattr(Settings, "has_docling", lambda self: ready("docling") is not None)
+    monkeypatch.setattr("assimilator.readers.setup.CAN_INSTALL_PADDLE", True)
+    monkeypatch.setattr("assimilator.readers.setup.find_uv", lambda: "uv")
+    monkeypatch.setattr("assimilator.readers.setup.FREE_GB", {"docling": 0, "paddle": 0})
+    monkeypatch.setattr("assimilator.readers.setup.subprocess.Popen", start)
+    monkeypatch.setattr(ReaderSetup, "_download", download)
+    assert client.post(address).status_code == 200
+    client.app.state.setup.wait(60)
+    return client.get("/api/system").json(), calls
 
 
-def test_the_reading_tool_is_installed(client, monkeypatch, tmp_path):
-    state = install(client, monkeypatch, """print('{"markdown": "Text"}')""")
-    assert (state["active"], state["error"], state["message"]) == (False, "", "Ready")
-    assert (tmp_path / "reader" / "ready.txt").is_file()
-    assert Settings.load().docling_python == str(reader_python())
+def test_both_readers_are_installed(client, monkeypatch, tmp_path):
+    system, _ = install(client, monkeypatch, READS)
+    assert [(part["name"], part["state"]) for part in system["setup"]["parts"]] == [("docling", "ready"), ("paddle", "ready")]
+    assert system["docling"] and system["paddle"] and not system["setup"]["active"]
+    assert ready("paddle")["gpu"] and Settings.load().paddle_model == str(tmp_path / "reader" / "models" / "model.gguf")
+    assert install(client, monkeypatch, READS)[1] == []  # nothing is left to do
+    assert install(client, monkeypatch, READS, "/api/reader?again=true")[1]  # Repair
 
 
-def test_a_failed_installation_is_explained(client, monkeypatch, tmp_path):
-    state = install(client, monkeypatch, "import sys; sys.exit('No connection')")
-    assert (tmp_path / "reader" / "setup.log").read_text().count("No connection") == 3  # it tried again
-    assert "No connection" in state["error"] and not (tmp_path / "reader" / "ready.txt").exists()
+def test_an_update_of_the_app_updates_its_readers(client, monkeypatch):
+    install(client, monkeypatch, READS)
+    mark_ready("docling", "older versions")
+    calls = install(client, monkeypatch, READS)[1]
+    assert calls and not any("paddle" in " ".join(command) for command in calls)
+    assert ready("docling")["recipe"] == recipe("docling")
 
 
-def test_a_reading_tool_that_can_not_read_is_not_ready(client, monkeypatch, tmp_path):
-    state = install(client, monkeypatch, """print('{"error": "A model is broken"}')""")
-    assert "reading models" in state["error"] and not (tmp_path / "reader" / "ready.txt").exists()
+def test_the_processor_reads_if_the_graphics_card_does_not_work(client, monkeypatch):
+    system, _ = install(client, monkeypatch, lambda command: "import sys; sys.exit('CUDA error')" if "--gpu" in command else READS)
+    assert ready("paddle")["gpu"] is False and [part["state"] for part in system["setup"]["parts"]] == ["ready", "ready"]
+    assert Settings.load().has_paddle(False) and not Settings.load().has_paddle(True)
+
+
+def test_one_reader_can_fail_without_the_other(client, monkeypatch, tmp_path):
+    system, _ = install(client, monkeypatch, lambda command: "import sys; sys.exit('No connection')" if "paddle" in " ".join(command) else READS)
+    docling, paddle = system["setup"]["parts"]
+    assert docling["state"] == "ready" and paddle["state"] == "failed" and "No connection" in paddle["error"]
+    assert (tmp_path / "reader" / "paddle.log").read_text().count("No connection") == 3  # it tried again
+    assert system["docling"] and not system["paddle"]
+
+
+def test_a_reader_that_can_not_read_is_not_ready(client, monkeypatch):
+    system, _ = install(client, monkeypatch, """print('{"error": "A model is broken"}')""")
+    assert not system["docling"] and not system["paddle"]
+    assert all("A model is broken" in part["error"] for part in system["setup"]["parts"])
+
+
+@pytest.mark.parametrize("memory, driver, kinds", [("20470", "621.40", ["cuda-13.5", "cuda-12.4", "cpu"]), ("20470", "560.10", ["cuda-12.4", "cpu"]), ("4096", "621.40", ["cpu"])])
+def test_the_program_fits_the_graphics_card(monkeypatch, memory, driver, kinds):
+    monkeypatch.setattr("assimilator.readers.setup._ask_nvidia", lambda field: [("0", driver if field == "driver_version" else memory)])
+    assert [kind for kind, _ in programs()] == kinds
+
+
+class Files(http.server.BaseHTTPRequestHandler):
+    content = bytes(range(256)) * 9000
+    cuts = 0
+
+    def do_GET(self):
+        start = int(self.headers.get("Range", "bytes=0-")[6:-1])
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Length", str(len(self.content) - start))
+        self.end_headers()
+        end = len(self.content)
+        if not start:  # the connection breaks in the middle, once
+            Files.cuts, end = Files.cuts + 1, end // 2
+        self.wfile.write(self.content[start:end])
+
+    def log_message(self, *_):
+        pass
+
+
+def test_a_download_continues_after_an_interruption(tmp_path):
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Files)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    file = {"url": f"http://127.0.0.1:{server.server_port}/x", "sha256": hashlib.sha256(Files.content).hexdigest()}
+    ReaderSetup()._download(file, tmp_path / "x")
+    server.shutdown()
+    assert (tmp_path / "x").read_bytes() == Files.content and Files.cuts == 1
+
+
+def test_projects_of_an_early_version_are_taken_over(tmp_path, monkeypatch):
+    monkeypatch.delenv("INTROSYNTH_SETTINGS")
+    monkeypatch.setattr("assimilator.settings._base_folder", lambda: tmp_path / "data")
+    old = tmp_path / "data" / "assimilator"
+    (old / "projects").mkdir(parents=True)
+    (old / "projects" / "a.sqlite").write_text("work")
+    (old / "settings.json").write_text('{"cpu_percent": 50, "paddle_python": "old.exe"}')
+    move_old_folder()
+    new = tmp_path / "data" / "IntroSynth"
+    assert (new / "projects" / "a.sqlite").read_text() == "work" and not old.exists()
+    assert json.loads((new / "settings.json").read_text()) == {"cpu_percent": 50}
+    move_old_folder()  # a second time does nothing
 
 
 def test_quit(client):
@@ -375,7 +467,9 @@ def test_quit(client):
     assert client.post("/api/quit").status_code == 200 and closed
 
 
-def test_a_second_start_finds_the_running_app(tmp_path):
+def test_a_second_start_finds_the_running_app(tmp_path, monkeypatch):
+    installed = []
+    monkeypatch.setattr(ReaderSetup, "start", lambda self: installed.append(True))
     assert running() is None
     running_file().write_text('{"port": 1, "key": "x"}')  # left behind by a crash
     assert running() is None
@@ -386,7 +480,7 @@ def test_a_second_start_finds_the_running_app(tmp_path):
             break
         time.sleep(0.05)
     port, key = re.fullmatch(r"http://127.0.0.1:(\d+)/\?key=(.+)", address).groups()
-    request = urllib.request.Request(f"http://127.0.0.1:{port}/api/quit", method="POST", headers={"Cookie": f"assimilator={key}"})
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/api/quit", method="POST", headers={"Cookie": f"introsynth={key}"})
     urllib.request.urlopen(request, timeout=5).read()
     thread.join(20)
-    assert not thread.is_alive() and not running_file().exists()
+    assert not thread.is_alive() and not running_file().exists() and installed

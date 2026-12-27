@@ -8,11 +8,13 @@ The app runs on your own computer and opens in your browser. Your papers stay wh
 
 1. Run the setup file. It needs no administrator rights. Windows may warn about an unknown publisher, because the file is not signed: choose **More info**, then **Run anyway**.
 2. Start **IntroSynth** from the Start menu. It opens in your browser.
-3. Press **Install** on the Projects page. This downloads the reading tool, Docling, once: several GB, and more if you have an NVIDIA graphics card.
+3. Wait until the app is ready. On the first start it installs its two reading tools, PaddleOCR-VL and Docling, by itself. This takes about 15 minutes, or longer with a slow internet connection, and needs 17 GB of free disk space. You can already make a project meanwhile.
+
+If the installation is interrupted, it continues the next time you start the app. If papers can't be read later, press **Repair** on the Settings page.
 
 To close the app, press **Quit** at the top. Closing only the browser tab leaves it running, and starting it again opens the same app.
 
-Uninstalling removes the app and the reading tool. Your projects stay.
+Uninstalling removes the app and the reading tools. Your projects stay.
 
 There is no finished setup file for download yet. To build one, you need Python 3.11 or newer, [Node.js](https://nodejs.org) and [Inno Setup 6](https://jrsoftware.org/isdl.php):
 
@@ -26,7 +28,7 @@ python scripts/build_installer.py
 You need Python 3.11 or newer and [Node.js](https://nodejs.org).
 
 ```
-pip install -e .[docling]
+pip install -e .
 python scripts/build_web.py
 python -m assimilator app
 ```
@@ -68,6 +70,6 @@ When you start the app again, it opens where you left off: the same page, tab, s
 
 ## Where things are kept
 
-Projects and settings are in `%APPDATA%\assimilator` on Windows, `~/Library/Application Support/assimilator` on macOS and `~/.config/assimilator` on Linux. Each project is one file, and the folder of PDFs is never changed. The reading tool of the installed app is in `%LOCALAPPDATA%\assimilator\reader` on Windows.
+Projects and settings are in `%APPDATA%\IntroSynth` on Windows, `~/Library/Application Support/IntroSynth` on macOS and `~/.config/IntroSynth` on Linux. Each project is one file, and the folder of PDFs is never changed. The reading tools and their models are in `%LOCALAPPDATA%\IntroSynth\reader` on Windows.
 
 Only your own computer can reach the app, and only through the address that it opens.

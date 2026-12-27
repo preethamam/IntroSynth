@@ -12,7 +12,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-AppMutex=AssimilatorApp
+AppMutex=IntroSynthApp
 OutputDir={#Output}
 OutputBaseFilename=IntroSynth-{#Version}-setup
 SetupIconFile={#Source}\..\..\icon.ico
@@ -39,5 +39,5 @@ Name: "{autodesktop}\IntroSynth"; Filename: "{app}\IntroSynth.exe"; Tasks: deskt
 Filename: "{app}\IntroSynth.exe"; Description: "{cm:LaunchProgram,IntroSynth}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; The downloaded reading tool. The user's projects are in another folder and stay.
-Type: filesandordirs; Name: "{localappdata}\assimilator\reader"
+; The downloaded reading tools. The user's projects are in another folder and stay.
+Type: filesandordirs; Name: "{localappdata}\IntroSynth\reader"

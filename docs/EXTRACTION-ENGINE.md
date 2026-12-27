@@ -4,38 +4,31 @@ The engine reads a folder of PDFs, extracts each introduction, and marks the one
 
 ## Set up
 
-1. Install Python 3.11 or later, then run this in the project folder:
+Install Python 3.11 or later, then run this in the project folder:
 
-   ```
-   pip install -e ".[docling]"
-   ```
+```
+pip install -e .
+```
 
-   This is enough for the **Faster** mode.
+The first run installs the two readers, PaddleOCR-VL and Docling, by itself. This takes about 15 minutes with a fast internet connection and needs 17 GB of free disk space, of which up to 12 GB stay in use. They go into `%LOCALAPPDATA%\IntroSynth\reader` on Windows, and into the folder `reader` beside `settings.json` on other systems.
 
-2. For **PaddleOCR-VL**, which is more accurate and reads scans better, you also need:
-   - a separate Python environment with [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) and `pypdfium2`
-   - [llama.cpp](https://github.com/ggml-org/llama.cpp/releases)
-   - the two PaddleOCR-VL-1.8 GGUF model files
+Automatic installation of PaddleOCR-VL works on 64-bit Windows with an Intel or AMD processor. On macOS and Linux, only Docling is installed. To add PaddleOCR-VL there, you need a Python environment with [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) and `pypdfium2`, [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) and the two PaddleOCR-VL-1.8 GGUF model files. Then enter their locations in `settings.json`:
 
-   Then enter their locations in `settings.json`:
-
-   ```json
-   {
-     "paddle_python": "path to the Python program in that environment",
-     "llama_server_gpu": "path to llama-server, GPU version",
-     "llama_server_cpu": "path to llama-server, CPU version",
-     "paddle_model": "path to the model (.gguf)",
-     "paddle_mmproj": "path to the mmproj file (.gguf)"
-   }
-   ```
+```json
+{
+  "paddle_python": "path to the Python program in that environment",
+  "llama_server_gpu": "path to llama-server, GPU version",
+  "llama_server_cpu": "path to llama-server, CPU version",
+  "paddle_model": "path to the model (.gguf)",
+  "paddle_mmproj": "path to the mmproj file (.gguf)"
+}
+```
 
 | System | Location of `settings.json` |
 |---|---|
-| Windows | `%APPDATA%\assimilator\` |
-| macOS | `~/Library/Application Support/assimilator/` |
-| Linux | `~/.config/assimilator/` |
-
-The v2.0 installer is meant to replace these steps.
+| Windows | `%APPDATA%\IntroSynth\` |
+| macOS | `~/Library/Application Support/IntroSynth/` |
+| Linux | `~/.config/IntroSynth/` |
 
 ## Run
 

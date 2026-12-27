@@ -10,8 +10,9 @@ from pathlib import Path
 
 from .engine import extract_folder
 from .readers import MODES, ReaderUnavailable
+from .readers.setup import ReaderSetup
 from .references.engine import link_project
-from .settings import Settings
+from .settings import Settings, move_old_folder
 from .store import Project
 
 
@@ -26,6 +27,25 @@ def export(project, folder):
             notes = " ".join(flag["message"] for flag in paper["flags"])
             table.writerow([paper["id"], paper["file"], paper["state"], paper["reader"], words, paper["pages"], paper["seconds"], notes])
             (folder / f"{paper['id']:03d}.txt").write_text(paper["introduction"], encoding="utf-8")
+
+
+def install_readers():
+    """Install the readers that are missing, as the graphical app does, and show the progress."""
+    setup, shown = ReaderSetup(), ""
+    setup.start()
+    try:
+        while (state := setup.state())["active"]:
+            text = "; ".join(f"{part['title']}: {part['message']}" for part in state["parts"])
+            if text != shown:
+                print(text, flush=True)
+            shown = text
+            time.sleep(1)
+    except KeyboardInterrupt:
+        setup.stop()
+        sys.exit("Stopped. Run the command again to continue.")
+    for problem in [state["error"], *(part["error"] for part in state["parts"])]:
+        if problem:
+            print(problem, flush=True)
 
 
 def link_references(options):
@@ -44,7 +64,7 @@ def link_references(options):
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(prog="assimilator")
+    parser = argparse.ArgumentParser(prog="python -m assimilator")
     commands = parser.add_subparsers(dest="command", required=True)
     extract = commands.add_parser("extract", help="extract the introductions of a folder of PDFs")
     extract.add_argument("folder", type=Path)
@@ -71,6 +91,8 @@ def main():
         return show()
     if not options.folder.is_dir():
         parser.error(f"Folder not found: {options.folder}")
+    move_old_folder()
+    install_readers()
     if options.command == "references":
         if not options.project.is_file():
             parser.error(f"Project not found: {options.project}")

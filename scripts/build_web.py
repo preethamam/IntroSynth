@@ -21,7 +21,7 @@ def cache_folder():
         base = Path.home() / "Library/Caches"
     else:
         base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-    return base / "assimilator" / "web-build"
+    return base / "IntroSynth" / "web-build"
 
 
 def mirror(source, target):

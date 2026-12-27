@@ -18,7 +18,7 @@ ENVIRONMENT = BASE / "installer-env"
 WORK = BASE / "installer-build"
 SCRIPTS = ENVIRONMENT / ("Scripts" if sys.platform == "win32" else "bin")
 PYTHON = SCRIPTS / ("python.exe" if sys.platform == "win32" else "python")
-TOOLS = ["pyinstaller>=6.22", "pillow>=11", "uv>=0.14"]
+TOOLS = ["pyinstaller>=6.22", "pillow>=11"]
 LICENCES = """
 import importlib.metadata as metadata, sys
 from pathlib import Path
@@ -59,7 +59,7 @@ def check(program):
     windows = os.environ.get("SystemRoot", "")
     path = os.pathsep.join([str(Path(windows) / "System32"), windows]) if sys.platform == "win32" else "/usr/bin:/bin"
     name = "IntroSynth.exe" if sys.platform == "win32" else "IntroSynth"
-    environment = {**os.environ, "PATH": path, "ASSIMILATOR_SETTINGS": str(WORK / "check" / "settings.json")}
+    environment = {**os.environ, "PATH": path, "INTROSYNTH_SETTINGS": str(WORK / "check" / "settings.json")}
     if subprocess.run([str(program / name), "--check"], env=environment, timeout=120).returncode:
         log = WORK / "check" / "app.log"
         sys.exit("The finished program does not work:\n" + (log.read_text(encoding="utf-8") if log.is_file() else ""))
@@ -83,7 +83,7 @@ def main():
     WORK.mkdir(parents=True)
     run(PYTHON, "-c", ICON, WORK / "icon.ico")
     run(PYTHON, "-c", LICENCES, WORK / "licences")
-    run(PYTHON, "-m", "PyInstaller", ROOT / "installer" / "assimilator.spec", "--noconfirm", "--log-level", "WARN", "--workpath", WORK / "work", "--distpath", WORK / "dist", env={**os.environ, "PATH": library_path()})
+    run(PYTHON, "-m", "PyInstaller", ROOT / "installer" / "introsynth.spec", "--noconfirm", "--log-level", "WARN", "--workpath", WORK / "work", "--distpath", WORK / "dist", env={**os.environ, "PATH": library_path()})
     program = WORK / "dist" / "IntroSynth"
     size = sum(path.stat().st_size for path in program.rglob("*") if path.is_file())
     print(f"Built {program} ({size / 1e6:.0f} MB)")

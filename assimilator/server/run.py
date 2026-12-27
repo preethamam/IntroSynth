@@ -8,7 +8,7 @@ import webbrowser
 
 import uvicorn
 
-from ..settings import settings_file
+from ..settings import OLD_APP, move_old_folder, old_folder, settings_file
 from .app import COOKIE, create_app
 from .library import Library
 
@@ -18,12 +18,12 @@ def running_file():
     return settings_file().parent / "running.json"
 
 
-def running():
+def running(file=None, cookie=COOKIE):
     """The address of the app if it is already running, or None."""
     try:
-        saved = json.loads(running_file().read_text(encoding="utf-8"))
+        saved = json.loads((file or running_file()).read_text(encoding="utf-8"))
         port, key = int(saved["port"]), str(saved["key"])
-        question = urllib.request.Request(f"http://127.0.0.1:{port}/api/job", headers={"Cookie": f"{COOKIE}={key}"})
+        question = urllib.request.Request(f"http://127.0.0.1:{port}/api/job", headers={"Cookie": f"{cookie}={key}"})
         with urllib.request.urlopen(question, timeout=5) as answer:
             json.load(answer)
     except (OSError, ValueError, KeyError, TypeError):
@@ -32,11 +32,13 @@ def running():
 
 
 def serve(port=0, browser=True):
-    if address := running():
+    old = old_folder()
+    if address := running() or old and running(old / "running.json", OLD_APP):
         print(f"The app is already running at {address}\nTo start a new version, quit that one first.", flush=True)
         if browser:
             webbrowser.open(address)
         return
+    move_old_folder()
     library = Library()
     key = secrets.token_urlsafe(24)
     app = create_app(library, key)
@@ -49,6 +51,7 @@ def serve(port=0, browser=True):
             threading.Timer(1, webbrowser.open, [address]).start()
         server = uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=3))
         app.state.quit = lambda: setattr(server, "should_exit", True)
+        app.state.setup.start()  # installs the readers if they are missing or outdated
         try:
             server.run([listener])
         except KeyboardInterrupt:

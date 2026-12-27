@@ -70,10 +70,10 @@ export function SettingsPage() {
         </div>
       </form>
       <h2>Reading tools</h2>
-      <ReaderSetup />
+      <ReaderSetup repair />
       <ul>
-        <li>PaddleOCR-VL (more accurate): {system.paddle ? "ready" : "not set up"}</li>
-        <li>Docling (faster): {system.docling ? "ready" : "not set up"}</li>
+        <li>PaddleOCR-VL (more accurate): {system.paddle ? "ready" : "not installed"}</li>
+        <li>Docling (faster): {system.docling ? "ready" : "not installed"}</li>
       </ul>
     </main>
   );

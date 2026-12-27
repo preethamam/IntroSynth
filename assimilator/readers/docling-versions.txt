@@ -109,3 +109,4 @@ tzdata==2026.6
 urllib3==2.8.1
 websockets==17.4
 xlsxwriter==3.3.7
+msvc-runtime==14.51.36231

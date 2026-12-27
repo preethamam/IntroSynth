@@ -65,6 +65,7 @@ How it works: [REFERENCES.md](REFERENCES.md)
 - [x] Settings: optional email for Crossref, processor use and graphics cards
 - [x] Check the seven papers marked for review in the app (5 correct, 2 with a few stray words, which the app had pointed out)
 - [x] Try a basic installer
+- [x] Install PaddleOCR-VL and Docling automatically on the first start (Windows)
 
 How to use it: [APP.md](APP.md)
 
@@ -88,5 +89,8 @@ How to use it: [APP.md](APP.md)
 
 - [ ] Combine drafts from several subjects
 - [ ] Build installers for Windows, macOS and Linux
+- [ ] Install PaddleOCR-VL automatically on macOS and Linux too
+- [ ] Update the app from inside: show "A new version of IntroSynth is available" with a button that downloads the setup file to a temporary folder, checks that it is genuine and complete, installs it and opens the app again. Never during a run or with unsaved changes. Optional setting: update silently
+- [ ] Before each release, test new versions of PaddleOCR-VL and Docling: automatic tests, the 40 checked papers and the installed app. Take them only if the results are at least as good
 - [ ] Test accuracy on at least 100 papers (target: 98%)
 - [ ] Release `v2.0.0`

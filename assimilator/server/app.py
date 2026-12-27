@@ -23,7 +23,7 @@ from . import dialog
 from .jobs import Busy, Jobs
 
 STATIC = Path(__file__).parent / "static"
-COOKIE = "assimilator"
+COOKIE = "introsynth"
 HOSTS = ("127.0.0.1", "localhost")
 
 
@@ -154,11 +154,11 @@ def create_app(library, key, jobs=None):
         }
 
     @app.post("/api/reader")
-    def install_reader():
-        """Download the reading tool. Its progress is part of /api/system."""
+    def install_readers(again: bool = False):
+        """Install the readers that are missing, or all of them again. The progress is part of /api/system."""
         if jobs.state().get("active"):
             raise HTTPException(409, "Papers are being processed. Wait until this is finished, or stop it.")
-        setup.start()
+        setup.start(again)
         return setup.state()
 
     @app.post("/api/reader/stop")
@@ -232,8 +232,10 @@ def create_app(library, key, jobs=None):
         if not Path(project_of(project_id).info().get("folder", "")).is_dir():
             raise HTTPException(400, "The folder with the PDFs was not found. Was it moved or renamed?")
         settings = Settings.load()
+        if setup.state()["active"]:
+            raise HTTPException(409, "The reading tools are still being installed. You can start when they are ready.")
         if not settings.has_docling() and not settings.has_paddle(bool(settings.usable_gpus())):
-            raise HTTPException(409, "The reading tool is not installed yet. Install it on the Projects page.")
+            raise HTTPException(409, "The reading tools are not installed yet. Press Try again on the Projects page.")
         try:
             jobs.start(project_id, options.mode)
             library.get(project_id).set_info(mode=options.mode)  # another mode reads the papers again, so offer the same one next time

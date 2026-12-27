@@ -44,7 +44,7 @@ class PaddleReader:
 
     def __init__(self, options):
         self.server = None
-        self.folder = tempfile.TemporaryDirectory(prefix="assimilator-")
+        self.folder = tempfile.TemporaryDirectory(prefix="introsynth-")
         try:
             url = self._start_server(options)
             from paddleocr import PaddleOCRVL
