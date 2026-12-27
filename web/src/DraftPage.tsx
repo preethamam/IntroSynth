@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ask, type Project, useData } from "./api";
+import { ask, type DraftList, type Project, useData } from "./api";
 import { Icon } from "./Icon";
-import { recall, remember, useKeptScroll } from "./view";
+import { money, recall, remember, useKeptScroll } from "./view";
 
 interface Model {
   id: string;
@@ -52,10 +52,8 @@ const ORDER: Record<Sort["by"], (a: Model, b: Model) => number> = {
   cost: (a, b) => a.cost - b.cost || b.quality - a.quality,
 };
 
-const money = (cost: number) => (cost < 0.01 ? "< $0.01" : `$${cost.toFixed(2)}`);
-
 /** What the drafts should be like, and what they will cost. */
-export function DraftPage({ project }: { project: Project }) {
+export function DraftPage({ project, list, refresh }: { project: Project; list: DraftList | null; refresh: () => Promise<void> }) {
   const box = useRef<HTMLElement>(null);
   const { id } = project;
   useKeptScroll(`scroll:${id}/drafts`, true, box);
@@ -66,6 +64,8 @@ export function DraftPage({ project }: { project: Project }) {
   const [sort, setSort] = useState<Sort>(recall("models:sort") ?? { by: "quality", down: true });
   const [level, setLevel] = useState(recall<number>("models:shown") ?? 0);
   const [again, setAgain] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [refused, setRefused] = useState("");
 
   const models = estimate?.models ?? [];
   const usable = models.filter((one) => one.fits);
@@ -95,6 +95,20 @@ export function DraftPage({ project }: { project: Project }) {
       clearTimeout(timer);
     };
   }, [id, options.prompt, options.drafts, options.words, ready, again]);
+
+  const write = async () => {
+    setSending(true);
+    setRefused("");
+    try {
+      const { ids } = await ask<{ ids: number[] }>(`projects/${id}/drafts`, "POST", { prompt: options.prompt, drafts: options.drafts, words: options.words, model: model!.id, cost: model!.cost });
+      await refresh();
+      window.location.hash = `#/project/${id}/drafts/${ids[0]}`;
+    } catch (problem) {
+      setRefused((problem as Error).message);
+      setAgain(again + 1); // the cost may have changed
+      setSending(false);
+    }
+  };
 
   const show = (next: number) => {
     setLevel(next);
@@ -243,7 +257,11 @@ export function DraftPage({ project }: { project: Project }) {
           {estimate.to_review > 0 && <p className="notice warn">Papers still to review: {estimate.to_review}. They are not used.</p>}
           {key && !key.saved && <p className="notice warn">You need an OpenRouter key to write drafts. <a href="#/settings">Add it in the settings</a>.</p>}
           <p className="quiet">When you write drafts, the introductions of these papers, their reference details and your text are sent to OpenRouter and to the company that runs the model. Your PDFs stay here.</p>
-          <p className="quiet">Writing the drafts comes with the next version of the app. Nothing has been sent or paid.</p>
+          {list?.busy && <p className="notice warn">Drafts are being written. You can start new ones when they are finished.</p>}
+          {refused && <p className="notice bad" role="alert">{refused}</p>}
+          <button className="main" onClick={write} disabled={sending || !list || list.busy || !key?.saved || !model.fits || model.cost > estimate.limit}>
+            Write {drafts} for about {money(model.cost)}
+          </button>
         </section>
       )}
     </main>

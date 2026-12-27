@@ -201,7 +201,7 @@ export function AllReferences({ paper, show }: { paper: Paper; show: (citation: 
   );
 }
 
-function Reference({ work }: { work: Pick<Work, "text" | "record"> }) {
+export function Reference({ work }: { work: Pick<Work, "text" | "record"> }) {
   const { title, authors = [], year, container, volume, issue, pages, doi, arxiv, check } = work.record;
   if (!title) {
     return (

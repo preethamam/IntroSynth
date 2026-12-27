@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { type Category, LISTS, type PaperRow, type Project } from "./api";
+import { type Category, type DraftList, LISTS, type PaperRow, type Project } from "./api";
 import { Icon } from "./Icon";
 import { recall, remember, startRound } from "./view";
 
 interface Props {
   project: Project;
+  drafts: DraftList | null;
+  draft?: number; // the open one
   tab?: string;
   paper?: number;
   hide: () => void;
@@ -12,10 +14,10 @@ interface Props {
 }
 
 /** All papers of the project in their lists, like the files of a program. */
-export function PapersPanel({ project, tab, paper, hide, outline }: Props) {
+export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline }: Props) {
   const { id, papers, counts } = project;
   const [search, setSearch] = useState(recall<string>(`search:${id}`) ?? "");
-  const [closed, setClosed] = useState(recall<Category[]>("lists:closed") ?? ["excluded"]);
+  const [closed, setClosed] = useState(recall<(Category | "drafts")[]>("lists:closed") ?? ["excluded"]);
   const list = useRef<HTMLDivElement>(null);
   const words = search.toLowerCase().split(/\s+/);
   const found = papers.filter(({ title, file }) => words.every((word) => `${title} ${file}`.toLowerCase().includes(word)));
@@ -23,9 +25,9 @@ export function PapersPanel({ project, tab, paper, hide, outline }: Props) {
 
   useLayoutEffect(() => {
     list.current?.querySelector("a.paper[aria-current]")?.scrollIntoView({ block: "nearest" });
-  }, [paper, category]);
+  }, [paper, category, draft]);
 
-  const toggle = (name: Category) => {
+  const toggle = (name: Category | "drafts") => {
     const next = closed.includes(name) ? closed.filter((other) => other !== name) : [...closed, name];
     setClosed(next);
     remember("lists:closed", next);
@@ -41,11 +43,31 @@ export function PapersPanel({ project, tab, paper, hide, outline }: Props) {
           <Icon name="close" />
         </button>
       </div>
-      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" ? "page" : undefined}>
+      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" && !draft ? "page" : undefined}>
         New drafts
       </a>
       <input type="search" placeholder="Search titles" aria-label="Search titles" value={search} onChange={(event) => { setSearch(event.target.value); remember(`search:${id}`, event.target.value || undefined); }} />
       <div className="lists" ref={list}>
+        {drafts && drafts.drafts.length > 0 && (
+          <section>
+            <h2>
+              <button className="plain" aria-expanded={!closed.includes("drafts")} onClick={() => toggle("drafts")}>
+                <Icon name={closed.includes("drafts") ? "right" : "down"} />
+                <Icon name="text" />
+                Drafts <span className="count">{drafts.drafts.length}</span>
+              </button>
+            </h2>
+            {!closed.includes("drafts") &&
+              drafts.drafts.map(({ id: number, model_name, state, words }) => (
+                <a key={number} className="paper" href={`#/project/${id}/drafts/${number}`} aria-current={number === draft ? "page" : undefined}>
+                  <span className="name">
+                    Draft {number}, {model_name.replace(/^.*?: /, "")}
+                    {state !== "done" && <span className="state">{state === "writing" ? (words ? `Writing… ${words.toLocaleString()} words` : "Reading…") : state === "stopped" ? "Stopped" : "Failed"}</span>}
+                  </span>
+                </a>
+              ))}
+          </section>
+        )}
         {(Object.keys(LISTS) as Category[]).map((name) => {
           const rows = found.filter((row) => row.category === name);
           const open = !closed.includes(name) || (search !== "" && rows.length > 0);

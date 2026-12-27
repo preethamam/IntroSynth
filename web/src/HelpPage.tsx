@@ -13,8 +13,8 @@ const TOPICS: Topic[] = [
     id: "start",
     title: "Get started",
     text: [
-      "IntroSynth reads the introductions of your research papers and links every citation to its reference, so that you can check them. It runs on your own computer.",
-      ["On the first start, the app installs its reading tools by itself. This takes about 15 minutes, or longer with a slow internet connection.", "**Make a project** from a folder of PDFs. You can do this while the tools are being installed.", "Press **Start** and let the app read the papers.", "**Review** the papers that the app has doubts about."],
+      "IntroSynth reads the introductions of your research papers, links every citation to its reference, and writes drafts of your own introduction from them. Reading runs on your own computer.",
+      ["On the first start, the app installs its reading tools by itself. This takes about 15 minutes, or longer with a slow internet connection.", "**Make a project** from a folder of PDFs. You can do this while the tools are being installed.", "Press **Start** and let the app read the papers.", "**Review** the papers that the app has doubts about.", "Press **New drafts** to let a model write introductions from your papers."],
       "Press **Next** below to go through the guide, or choose a topic.",
     ],
   },
@@ -70,6 +70,24 @@ const TOPICS: Topic[] = [
     ],
   },
   {
+    id: "drafts",
+    title: "Write drafts",
+    text: [
+      "A model on the internet writes the drafts, and you pay the company OpenRouter for it. You need an OpenRouter key, which you enter once on the **Settings** page.",
+      ["Press **New drafts**, above the list of papers.", "Describe your topic, your contributions, and what to stress or leave out.", "Choose the number of drafts, their length and a model. The app shows what they will cost.", "Press **Write**. Nothing is sent or paid before that."],
+      "Only papers in the list **Ready** are used. The drafts appear in the list **Drafts**, and you can read them while they are being written. **Stop** ends the run; what is written so far is kept and must be paid.",
+    ],
+  },
+  {
+    id: "check-draft",
+    title: "Check a draft",
+    text: [
+      "Models make mistakes, so check a draft before you use it.",
+      ["Click a citation to see what your papers say about that work. The PDF opens beside the draft. The sentences most like the draft come first.", "**To check in this draft** lists what the app found by itself: citations of works that the model invented, citations in a form that the app can't check, and long passages copied from a paper.", "**References**, above the text, lists all cited works.", "**Delete** removes the draft forever."],
+      "The app does not check whether a source really supports the sentence. Compare the two yourself.",
+    ],
+  },
+  {
     id: "organise",
     title: "Organise your projects",
     text: [
@@ -86,7 +104,7 @@ const TOPICS: Topic[] = [
     title: "Settings and look",
     text: [
       "On the **Settings** page:",
-      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app warns you if the estimated cost is higher.", "**OpenRouter key:** needed only to write drafts. The app keeps it in the password store of your computer."],
+      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher.", "**OpenRouter key:** needed only to write drafts. The app keeps it in the password store of your computer."],
       "The buttons with the sun, the screen and the moon, at the bottom of the left pane, switch between light, dark and the same as the computer. The button at the top of the pane makes it narrow or wide.",
     ],
     go: ["#/settings", "Go to Settings"],
@@ -105,6 +123,7 @@ const TOPICS: Topic[] = [
     text: [
       "Your projects and settings are kept on this computer. Your PDFs are never uploaded.",
       "To look up the references, the app sends details from the papers' reference lists, such as titles and authors, to the free services Crossref, arXiv and OpenAlex. Your email address is sent only to Crossref, and only if you enter it in the settings.",
+      "When you press **Write**, the introductions of the papers that are ready, their reference details and your request go to OpenRouter and to the company that runs the model. The app uses only companies that say they do not collect this data.",
     ],
   },
 ];

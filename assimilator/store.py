@@ -79,6 +79,20 @@ CREATE TABLE IF NOT EXISTS settled (  -- unclear citations that the app has sett
     problem TEXT NOT NULL,         -- what is still unclear, or empty
     PRIMARY KEY (paper_id, sentence, marker)
 );
+CREATE TABLE IF NOT EXISTS drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    prompt TEXT NOT NULL,          -- the user's request
+    length INTEGER NOT NULL,       -- the words that the user asked for
+    model TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    created INTEGER NOT NULL,      -- seconds since 1970
+    state TEXT NOT NULL DEFAULT 'writing',  -- writing, done, stopped or failed
+    error TEXT NOT NULL DEFAULT '',
+    text TEXT NOT NULL DEFAULT '', -- cites works by ID, such as [W12, W40]
+    works TEXT NOT NULL DEFAULT '{}',  -- JSON: the cited works as they were then, so that the draft stays complete
+    problems TEXT NOT NULL DEFAULT '[]',  -- JSON: [{code, message, text}]
+    cost REAL                      -- dollars; NULL if it is not known
+);
 CREATE TABLE IF NOT EXISTS info (  -- about the project: name and folder
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -314,6 +328,47 @@ class Project:
                 if row["work_id"]:
                     citation["works"].append(row["work_id"])
         return [{**sentence, "citations": list(sentence["citations"].values())} for sentence in sentences.values()]
+
+    def evidence(self, work_id):
+        """What the introductions say about a work: {papers: the user's papers that are this work, sentences: those that cite it}."""
+        with self._lock:
+            papers = self._db.execute("SELECT id, file, title FROM papers WHERE work_id = ?", (work_id,)).fetchall()
+            sentences = self._db.execute(
+                "SELECT DISTINCT s.id, s.paper_id AS paper, p.title, p.file, s.text FROM sentences s JOIN papers p ON p.id = s.paper_id JOIN citations c ON c.sentence_id = s.id "
+                "JOIN cited_entries x ON x.citation_id = c.id JOIN entries e ON e.id = x.entry_id WHERE e.work_id = ? AND c.problem = '' ORDER BY p.file, s.id", (work_id,)).fetchall()
+        return {"papers": list(map(dict, papers)), "sentences": list(map(dict, sentences))}
+
+    def add_drafts(self, count, **values):
+        """Add empty drafts and give their IDs."""
+        names = ("prompt", "length", "model", "model_name")
+        with self._lock, self._db:
+            return [self._db.execute("INSERT INTO drafts (prompt, length, model, model_name, created) VALUES (?, ?, ?, ?, ?)", (*(values[name] for name in names), int(time.time()))).lastrowid for _ in range(count)]
+
+    def save_draft(self, draft_id, **changes):
+        for name in ("works", "problems"):
+            if name in changes:
+                changes[name] = json.dumps(changes[name], ensure_ascii=False)
+        assert set(changes) <= {"text", "state", "error", "cost", "works", "problems"}
+        with self._lock, self._db:
+            self._db.execute(f"UPDATE drafts SET {', '.join(f'{name} = ?' for name in changes)} WHERE id = ?", (*changes.values(), draft_id))
+
+    def drafts(self):
+        """All drafts, the newest first."""
+        with self._lock:
+            rows = map(dict, self._db.execute("SELECT * FROM drafts ORDER BY id DESC").fetchall())
+        return [{**row, "works": json.loads(row["works"]), "problems": json.loads(row["problems"])} for row in rows]
+
+    def draft(self, draft_id):
+        return next((draft for draft in self.drafts() if draft["id"] == draft_id), None)
+
+    def delete_draft(self, draft_id):
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM drafts WHERE id = ?", (draft_id,))
+
+    def end_drafts(self):
+        """Drafts that were being written when the app ended."""
+        with self._lock, self._db:
+            self._db.execute("UPDATE drafts SET state = 'stopped', error = 'The app was closed while this draft was being written.' WHERE state = 'writing'")
 
     def get(self, question):
         """A saved answer of an online service, or None."""

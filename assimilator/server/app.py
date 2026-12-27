@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ..drafting.runs import DraftRuns
 from ..engine import find_papers
 from ..readers.setup import ReaderSetup
 from ..references.bibliography import Entry
@@ -105,10 +106,11 @@ def category(paper):
     return "review" if paper["flags"] else "ready"
 
 
-def create_app(library, key, jobs=None, models=None):
+def create_app(library, key, jobs=None, models=None, drafts=None):
     app = FastAPI(title="IntroSynth", docs_url=None, redoc_url=None, openapi_url=None)
     jobs = jobs or Jobs(library)
     app.state.jobs = jobs
+    drafts = app.state.drafts = drafts or DraftRuns()
     app.state.quit = lambda: None  # set by run.py
     app.state.window = None  # the app's own window, if it has one; set by run.py
     setup = app.state.setup = ReaderSetup()
@@ -160,6 +162,8 @@ def create_app(library, key, jobs=None, models=None):
         state = jobs.state()
         if state.get("active") and state["project"] == project_id:
             raise HTTPException(409, "This project is being processed. Wait until it is finished, or stop it.")
+        if drafts.active(project_id):
+            raise HTTPException(409, "Drafts are being written in this project. Wait until they are finished, or stop them.")
 
     @app.get("/api/system")
     def system():
@@ -360,7 +364,7 @@ def create_app(library, key, jobs=None, models=None):
             raise HTTPException(404, "The PDF was not found. Was it moved or renamed?")
         return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
 
-    app.include_router(draft_routes(project_of, summary, models))
+    app.include_router(draft_routes(project_of, summary, drafts, models))
 
     if STATIC.is_dir():
         @app.get("/")

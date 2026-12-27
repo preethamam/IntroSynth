@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ask, type Category, type Job, type Mode, type Project, type System, useData } from "./api";
+import { ask, type Category, type DraftList, type Job, type Mode, type Project, type System, useData } from "./api";
 import { Divider } from "./Divider";
 import { DraftPage } from "./DraftPage";
+import { DraftView } from "./DraftView";
 import { Icon, type IconName } from "./Icon";
 import { PapersPanel } from "./PapersPanel";
 import { ProjectMenu } from "./ProjectMenu";
@@ -15,15 +16,23 @@ const LAYOUTS: [Layout, string, IconName][] = [["pdf", "Only the PDF", "pdf"], [
 interface Props {
   id: string;
   tab?: Category | "all" | "drafts";
-  paper?: number;
+  item?: number; // the ID of the open paper, or of the open draft
   job: Job;
   refreshJob: () => Promise<void>;
   changed: () => void; // the counts, the name or the place of the project have changed
 }
 
 /** An open project: a bar at the top, the papers on the left, and the overview or a paper beside them. */
-export function Workspace({ id, tab, paper, job, refreshJob, changed }: Props) {
+export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
+  const [paper, draft] = tab === "drafts" ? [undefined, item] : [item, undefined];
   const { data: project, error, refresh } = useData<Project>(`projects/${id}`);
+  const { data: list, refresh: refreshDrafts } = useData<DraftList>(`projects/${id}/drafts`);
+  const writing = list?.busy;
+  useEffect(() => {
+    if (!writing) return;
+    const timer = setInterval(refreshDrafts, 1500);
+    return () => clearInterval(timer);
+  }, [writing, refreshDrafts]);
   const { data: system, refresh: refreshSystem } = useData<System>("system");
   const installing = system?.setup.active;
   useEffect(() => {
@@ -85,6 +94,7 @@ export function Workspace({ id, tab, paper, job, refreshJob, changed }: Props) {
     remember("panel", on);
   };
   const { step, done, total } = barOf(job);
+  const row = list?.drafts.find((one) => one.id === draft);
 
   return (
     <div className="workspace">
@@ -128,7 +138,7 @@ export function Workspace({ id, tab, paper, job, refreshJob, changed }: Props) {
           />
         </div>
         <div className="row end">
-          {paper !== undefined && (
+          {item !== undefined && (
             <div className="switch" role="group" aria-label="Layout">
               {LAYOUTS.map(([name, title, icon]) => (
                 <button key={name} className="plain" title={title} aria-label={title} aria-pressed={layout === name} onClick={() => { setLayout(name); remember("layout", name); }}>
@@ -147,14 +157,20 @@ export function Workspace({ id, tab, paper, job, refreshJob, changed }: Props) {
       <div className="columns" style={{ "--papers": `${width}px` } as React.CSSProperties}>
         {panel && (
           <>
-            <PapersPanel project={project} tab={tab} paper={paper} hide={() => show(false)} outline={setOutline} />
+            <PapersPanel project={project} drafts={list} draft={draft} tab={tab} paper={paper} hide={() => show(false)} outline={setOutline} />
             <Divider label="Width of the list of papers" value={width} least={170} most={480} step={20} from={(x, box) => x - box.left} change={(value) => { setWidth(value); remember("panel:width", value); }} />
           </>
         )}
         {paper !== undefined ? (
           <Review project={project} tab={tab === "all" || tab === "drafts" ? "review" : tab} paper={paper} job={job} layout={layout} outline={panel ? outline : null} changed={() => { void refresh(); changed(); }} />
         ) : tab === "drafts" ? (
-          <DraftPage project={project} />
+          draft === undefined ? (
+            <DraftPage project={project} list={list} refresh={refreshDrafts} />
+          ) : row ? (
+            <DraftView key={draft} project={project} row={row} layout={layout} stopping={Boolean(list?.stopping)} refresh={refreshDrafts} />
+          ) : (
+            <main className="page">{list && <p>This draft was deleted.</p>}</main>
+          )
         ) : (
           <Overview project={project} tab={tab} job={job} system={system} mode={mode} setMode={(name) => { setMode(name); remember(`mode:${id}`, name); }} cannotRead={cannotRead} work={work} note={note} />
         )}

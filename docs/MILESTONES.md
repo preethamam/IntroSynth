@@ -79,12 +79,14 @@ How to use it: [APP.md](APP.md)
 - [x] Save an OpenRouter key safely and list the models with their prices
 - [x] Show the estimated cost before each run (four drafts from 66 papers: about $2.30)
 - [x] Rank the models by quality and by the cost of the run, with a few first choices, an option to show the others, and a breakdown of the cost
-- [ ] Write drafts with the chosen model through OpenRouter
-- [ ] Add a **Drafts** list above the papers. A draft opens in the editor, with a box for follow-up prompts below it
-- [ ] Show the cited paper's PDF beside the draft when a citation is clicked, to check each claim against its source
+- [x] Write drafts with the chosen model through OpenRouter
+- [x] Add a **Drafts** list above the papers. A draft opens in the editor
+- [x] Remove invented citations and point out copied passages
+- [ ] Try it with a real model (so far tested only with made-up answers)
+- [x] Show the cited paper's PDF beside the draft when a citation is clicked, to check each claim against its source
 - [ ] Keep the versions of each draft, to compare them and go back
 - [ ] Generate 3 to 5 drafts from the papers and the user's prompt, for at most $3 to $5 in total
-- [ ] Tune drafts with follow-up prompts, with a separate spending limit
+- [ ] Tune drafts with follow-up prompts in a box below the draft, with a separate spending limit
 - [ ] Test the best models on the task itself: the same papers for each, scored on correct citations, coverage and writing. Show this score in the app
 - [ ] Match the author's writing style
 - [ ] Check every citation against its source

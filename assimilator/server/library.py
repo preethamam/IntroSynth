@@ -32,6 +32,7 @@ class Library:
                     return None
                 changed = self.path(project_id).stat().st_mtime
                 project = self._open[project_id] = Project(self.path(project_id))
+                project.end_drafts()
                 if "changed" not in project.info():  # made by an earlier version
                     project.set_info(changed=str(int(changed)))
             return self._open[project_id]

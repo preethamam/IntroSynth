@@ -80,7 +80,15 @@ A project in the trash stays there until you choose **Delete forever**. This del
 
 ## Drafts
 
-Writing drafts is still being built. **New drafts**, above the list of papers, already shows the text for the model, a ranking of the models by quality and cost, and the estimated cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter. Nothing is sent or paid yet.
+A model on the internet writes the drafts through [OpenRouter](https://openrouter.ai), which you pay directly. You need an OpenRouter key.
+
+1. Press **New drafts**, above the list of papers, and describe your topic, your contributions and what to stress.
+2. Choose the number of drafts, their length and a model. The app ranks the models by quality and cost and shows what the run will cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter.
+3. Press **Write**. Nothing is sent or paid before that. The app sends the introductions of the papers that are ready, their reference details and your request, never the PDFs.
+4. Read the drafts in the list **Drafts**. **Stop** ends the run; what is written so far is kept and must be paid.
+5. Click a citation to see what your papers say about that work, with the PDF beside the draft.
+
+**To check in this draft** lists invented works, citations in a form that the app can't check, and long passages copied from a paper. The app does not check whether a source really supports a sentence, so compare the two yourself.
 
 ## Lists of papers
 
@@ -95,7 +103,7 @@ Writing drafts is still being built. **New drafts**, above the list of papers, a
 
 - **Email for Crossref** (optional): Crossref answers faster if it has a contact address. The address goes only to Crossref.
 - **Processor use:** 80% unless you change it.
-- **Highest cost of one run of drafts:** the app warns if the estimate is higher.
+- **Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher.
 - **OpenRouter key:** needed only for drafts. It is kept in the password store of your computer (on Windows: Credential Manager), not in a file.
 - **Graphics cards:** all cards with enough free memory are used unless you untick them.
 

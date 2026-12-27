@@ -237,6 +237,22 @@ h2.first { margin-top: 0; }
 .doubts .flag::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.5rem; border-radius: 50%; background: currentColor; }
 .sides { flex: 1; min-height: 0; display: flex; }
 .review iframe { flex: none; width: var(--split); height: 100%; border: 0; background: var(--panel); }
+.source { flex: none; width: var(--split); min-width: 0; display: flex; flex-direction: column; background: var(--panel); }
+.source .row { flex-wrap: nowrap; margin: 0; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); }
+.source .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.source .button { flex: none; padding: 0.25rem 0.7rem; }
+.source .hint { margin: auto; padding: 1rem; text-align: center; }
+.review .source iframe { flex: 1; width: 100%; min-height: 0; }
+.review.pdf .source { width: 100%; }
+.review.text .source { display: none; }
+.numbered { list-style: none; padding: 0; }
+.problems, .problems ul { margin-top: 0; }
+.problems { padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+.request { white-space: pre-line; }
+.says { max-width: 60rem; }
+.says .link { white-space: normal; text-align: left; }
+.problems q { display: block; margin: 0.2rem 0 0.4rem; }
+.papers .state { display: block; font-size: 0.85em; opacity: 0.8; }
 .review .intro { flex: 1; min-width: 0; }
 .review.pdf iframe { width: 100%; }
 .review.text iframe, .review.pdf .intro { display: none; }
@@ -244,20 +260,21 @@ h2.first { margin-top: 0; }
 .review.text .scroll > .tag { width: auto; margin-inline: max(0px, (100% - 48rem) / 2) 0; }
 .intro .tools { gap: 0.4rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); }
 .intro .tools button:not(.plain) { padding: 0.25rem 0.7rem; }
+.intro .switch { flex-wrap: wrap; }
 .steps-in-list { gap: 0.2rem; }
 a.button.plain { padding: 0.35rem; border-color: transparent; background: none; }
 a.button.plain:hover { background: var(--back); }
 
 @media (max-width: 48rem) {
   .sides { flex-direction: column; }
-  .review.both iframe { width: 100%; height: 45%; }
+  .review.both .sides > :is(iframe, .source) { width: 100%; height: 45%; }
   .sides .divider { display: none; }
 }
 
 /* The app's own window: closer to a desktop program than to a page */
 .window { font-size: 14px; }
 .window body { cursor: default; user-select: none; }
-.window :is(input, textarea, article, .help .panel, .path, .file, .references, .details, .removed, .error) { user-select: text; }
+.window :is(input, textarea, article, .help .panel, .path, .file, .references, .details, .removed, .problems, .request, .error) { user-select: text; }
 .window :is(button, .button, summary, .options label) { cursor: default; }
 .window .page { max-width: 80rem; padding: 1.25rem 1.5rem 2rem; }
 .window :is(.workspace, .pane) a { text-decoration: none; -webkit-user-drag: none; }

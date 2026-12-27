@@ -99,6 +99,32 @@ export interface Entry {
   cited: boolean; // by the introduction
 }
 
+export interface DraftRow {
+  id: number;
+  model_name: string;
+  created: number;
+  state: "writing" | "done" | "stopped" | "failed";
+  error: string;
+  cost: number | null; // null: not known
+  problems: number;
+  words: number;
+}
+
+export interface DraftList {
+  drafts: DraftRow[]; // the newest first
+  active: boolean; // drafts of this project are being written
+  stopping: boolean;
+  busy: boolean; // drafts of any project are being written
+}
+
+export interface Draft extends Omit<DraftRow, "problems" | "words"> {
+  prompt: string;
+  length: number;
+  text: string; // cites works by ID, such as [W12, W40]
+  works: Record<string, Work>;
+  problems: { code: string; message: string; text: string }[];
+}
+
 export interface Job {
   project?: string;
   active?: boolean;
