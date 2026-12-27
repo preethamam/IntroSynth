@@ -114,6 +114,7 @@ export interface DraftRow {
   cost: number | null; // null: not known
   problems: number;
   words: number;
+  checking: boolean; // written, and now compared with the papers
 }
 
 export interface DraftList {
@@ -123,12 +124,12 @@ export interface DraftList {
   busy: boolean; // drafts of any project are being written
 }
 
-export interface Draft extends Omit<DraftRow, "problems" | "words"> {
+export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking"> {
   prompt: string;
   length: number;
   text: string; // cites works by ID, such as [W12, W40]
   works: Record<string, Work>;
-  problems: { code: string; message: string; text: string }[];
+  problems: { code: string; message: string; text: string; source?: { paper: number; title: string; text: string } }[];
 }
 
 export interface Job {

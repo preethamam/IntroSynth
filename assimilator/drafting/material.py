@@ -3,7 +3,18 @@
 The IDs are those of the project, so that a citation in a draft always leads to one work. The numbers that the
 papers print mean something else in each paper, so they are never passed on.
 """
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
+
+from .check import plain
+
+
+@dataclass(frozen=True)
+class Source:
+    """A sentence of an introduction, to compare a draft with it."""
+    paper: int
+    title: str
+    text: str
 
 
 @dataclass
@@ -12,6 +23,7 @@ class Material:
     list: str  # one line for each work
     papers: int
     works: int  # the works that can be cited, with the collected papers
+    sentences: list = field(default_factory=list)  # a Source for each sentence
 
     @property
     def text(self):
@@ -46,7 +58,7 @@ def describe(work):
 
 def collect(project, paper_ids):
     """Collect the introductions of these papers. The papers themselves can be cited too."""
-    parts, cited, own = [], set(), set()
+    parts, cited, own, sources = [], set(), set(), []
     for paper_id in paper_ids:
         paper = project.paper(paper_id)
         paragraphs = {}
@@ -56,7 +68,9 @@ def collect(project, paper_ids):
         if paper["work_id"] is None or not paragraphs:
             continue  # its references have not been read yet, so nothing in it could be cited correctly
         own.add(paper["work_id"])
-        parts.append(f"## [W{paper['work_id']}] {paper['title'] or paper['file']}\n\n" + "\n\n".join(" ".join(sentences) for sentences in paragraphs.values()))
+        title = paper["title"] or paper["file"]
+        sources += [Source(paper_id, title, bare) for sentences in paragraphs.values() for sentence in sentences if re.search(r"\w", bare := plain(sentence).strip()) and not bare.startswith("#")]
+        parts.append(f"## [W{paper['work_id']}] {title}\n\n" + "\n\n".join(" ".join(sentences) for sentences in paragraphs.values()))
     works = project.some_works(own | cited)
     lines = [f"[W{number}] {describe(works[number])}" for number in sorted(works)]
-    return Material("# Introductions of the collected papers\n\n" + "\n\n".join(parts), "# Works that can be cited\n\n" + "\n".join(lines), len(parts), len(works))
+    return Material("# Introductions of the collected papers\n\n" + "\n\n".join(parts), "# Works that can be cited\n\n" + "\n".join(lines), len(parts), len(works), sources)

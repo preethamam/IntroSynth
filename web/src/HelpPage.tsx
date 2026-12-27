@@ -94,7 +94,9 @@ const TOPICS: Topic[] = [
     title: "Check a draft",
     text: [
       "Models make mistakes, so check a draft before you use it.",
-      ["Click a citation to see what your papers say about that work. The PDF opens beside the draft. The sentences most like the draft come first.", "**To check in this draft** lists what the app found by itself: citations of works that the model invented, citations in a form that the app can't check, and long passages copied from a paper.", "**References**, above the text, lists all cited works.", "**Delete** removes the draft forever."],
+      ["Click a citation to see what your papers say about that work. The PDF opens beside the draft. The sentences most like the draft come first.", "**To check in this draft** lists what the app found by itself: citations of works that the model invented, citations in a form that the app can't check, sentences that are too close to a paper, and sentences that the app had rewritten for that reason.", "**References**, above the text, lists all cited works.", "**Delete** removes the draft forever."],
+      "The app compares every sentence with the introductions of your papers. It finds copied words and also sentences in which only some words were swapped or moved. The model writes these anew, and the app checks them again. This is part of the cost that you saw before the run.",
+      "The app knows only your papers. Before you submit the text, have it checked with the plagiarism service of your university or journal.",
       "The app does not check whether a source really supports the sentence. Compare the two yourself.",
     ],
   },
@@ -117,7 +119,7 @@ const TOPICS: Topic[] = [
     title: "Settings and look",
     text: [
       "On the **Settings** page:",
-      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher.", "**OpenRouter key:** needed only to write drafts. The app keeps it in the password store of your computer."],
+      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher. All amounts in the app are in US dollars.", "**OpenRouter key:** needed only to write drafts. The app keeps it in the password store of your computer."],
       "The buttons with the sun, the screen and the moon, at the bottom of the left pane, switch between light, dark and the same as the computer. The button at the top of the pane makes it narrow or wide.",
     ],
     go: ["#/settings", "Go to Settings"],

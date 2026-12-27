@@ -5,10 +5,13 @@ import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+from ..settings import Settings
 from . import openrouter
-from .check import cited, clean, copied
-from .estimate import estimate
-from .prompts import messages
+from .check import cited, clean
+from .closeness import Closeness
+from .estimate import REWRITE_READS, REWRITE_THINKING, ROUNDS, estimate, rewrite_words
+from .original import make_original
+from .prompts import messages, read_rewritten, rewrite_messages
 from .writer import DraftError, body, write
 
 SAVE_EVERY = 5.0  # seconds, so that little is lost if the computer fails
@@ -20,14 +23,14 @@ class Busy(Exception):
 
 
 class DraftRuns:
-    def __init__(self, write=write):
-        self._write = write
+    def __init__(self, write=write, closeness=lambda sources: Closeness(sources, Settings.load())):
+        self._write, self._closeness = write, closeness
         self._lock, self._stop = threading.Lock(), threading.Event()
         self._thread, self._state = None, {}
 
     def state(self):
         with self._lock:
-            return {**self._state, "words": dict(self._state.get("words", {}))} if self._state else {}
+            return {**self._state, "words": dict(self._state.get("words", {})), "checking": set(self._state.get("checking", ()))} if self._state else {}
 
     def active(self, project_id=None):
         state = self.state()
@@ -40,7 +43,7 @@ class DraftRuns:
                 raise Busy
             self._stop.clear()
             ids = project.add_drafts(options["drafts"], prompt=options["prompt"], length=options["words"], model=model["id"], model_name=model["name"])
-            self._state = {"project": project_id, "active": True, "stopping": False, "words": {}}
+            self._state = {"project": project_id, "active": True, "stopping": False, "words": {}, "checking": set()}
             self._thread = threading.Thread(target=self._run, args=(project, material, model, options, key, limit, ids), daemon=True)
             self._thread.start()
         return ids
@@ -57,10 +60,29 @@ class DraftRuns:
 
     def _run(self, project, material, model, options, key, limit, ids):
         expected = estimate(model, material, options["prompt"], 1, options["words"])
-        sent = sum(part["tokens"] for part in expected["parts"] if part["name"] not in ("draft", "thinking"))
+        sent = sum(part["tokens"] for part in expected["parts"] if part["name"] in ("introductions", "works", "prompt"))
+        again = sum(part["cost"] for part in expected["parts"] if part["name"] in ("close", "rewriting")) / ROUNDS
         session, spent = uuid.uuid4().hex, []
         known = set(cited(material.list))  # not all works of the project: the model can only know those that it was given
+        closeness = self._closeness([source.text for source in material.sentences])
         reading = threading.Event()  # the first draft has begun: the others can now reuse what the model has read
+
+        def rewriter(draft_id, cost):
+            """Has sentences rewritten and adds the cost to that of the draft. Gives None if that is not possible: the draft is then kept as it is."""
+            def rewrite(chosen):
+                nonlocal cost
+                if self._stop.is_set() or sum(spent) + again > limit:
+                    return None
+                try:
+                    content = body(model, rewrite_messages(chosen), rewrite_words(options["words"]), REWRITE_READS, uuid.uuid4().hex, REWRITE_THINKING)
+                    result = self._write(key, content, self._stop, lambda: None, lambda _: None, openrouter.ask)
+                except DraftError:
+                    return None
+                spent.append(again if result["cost"] is None else result["cost"])
+                cost = None if cost is None or result["cost"] is None else cost + result["cost"]
+                project.save_draft(draft_id, cost=cost)
+                return read_rewritten(result["text"]) if result["finish"] == "stop" else None
+            return rewrite
 
         def one(number, draft_id):
             last = time.monotonic()
@@ -81,7 +103,7 @@ class DraftRuns:
                 content = body(model, messages(material, options["prompt"], options["words"], number, len(ids), cache=len(ids) > 1 and model["id"].startswith(NEEDS_MARK)), options["words"], sent, session)
                 result = self._write(key, content, self._stop, reading.set, on_text, openrouter.ask)
                 spent.append(expected["cost"] if result["cost"] is None else result["cost"])
-                self._finish(project, material, draft_id, result, known)
+                self._finish(project, material, draft_id, result, known, closeness, options["words"], rewriter(draft_id, result["cost"]))
             except DraftError as error:
                 project.save_draft(draft_id, state="stopped" if self._stop.is_set() else "failed", error=str(error))
             except Exception as error:
@@ -98,13 +120,18 @@ class DraftRuns:
                     threads.submit(one, number, draft_id)
             project.touch()
         finally:
+            closeness.close()
             with self._lock:
                 self._state.update(active=False, stopping=False)
 
-    def _finish(self, project, material, draft_id, result, known):
+    def _finish(self, project, material, draft_id, result, known, closeness, words, rewrite):
         project.save_draft(draft_id, text=result["text"], cost=result["cost"])  # it is paid, so keep it whatever happens next
         text, problems = clean(result["text"], known)
-        problems += copied(text, material.introductions)
+        if text:
+            with self._lock:
+                self._state["checking"].add(draft_id)
+            text, more = make_original(text, material, closeness, words, rewrite if result["finish"] == "stop" else lambda _: None)
+            problems += more
         state, error = "done", ""
         if result["finish"] == "stopped":
             state, error = "stopped", "You stopped this draft."

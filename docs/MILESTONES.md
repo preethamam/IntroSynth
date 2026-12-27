@@ -2,7 +2,7 @@
 
 Progress towards v2.0. The full scope is in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Now:** Milestone 5, drafting, is in progress. Last updated: 2026-12-26.
+**Now:** Milestone 5, drafting, is in progress. Last updated: 2026-12-27.
 
 | #  | Milestone         | Status      |
 | -- | ----------------- | ----------- |
@@ -91,7 +91,11 @@ How to use it: [APP.md](APP.md)
 - [ ] Test the best models on the task itself: the same papers for each, scored on correct citations, coverage and writing. Show this score in the app
 - [ ] Match the author's writing style
 - [ ] Check every citation against its source
-- [ ] Add a mode that works without an LLM
+- [x] **Very important:** find sentences that copy a source or stay too close to it, have them rewritten and check again
+- [x] **Very important:** test the rewriting with real models (14 introductions: 77 of about 820 sentences were too close to a source, 21 after the rewriting; all citations and numbers kept)
+- [ ] **Very important:** get the sentences that are still too close down to as near to none as possible
+- [ ] **Very important:** write drafts offline and free, without an online model: original sentences with right citations, no copied text. Compare free models that run on the computer: encoder-decoder models for long texts (such as LongT5 and LED), and small open language models. Sentence transformers find the related sentences and check the result (late in this milestone)
+- [ ] Let the user choose on the **New drafts** page who writes: an online model, or a model on this computer. The app downloads the local model by itself, like the readers
 
 ## 6. Edit and export
 

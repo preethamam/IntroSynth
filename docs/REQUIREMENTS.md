@@ -49,6 +49,17 @@ v2 must fix three problems in v1:
 
 ## 4. Requirements for v2.0
 
+### Most important: original text and right citations
+
+These rules apply to every draft and every version of it, whether an online model or the offline mode wrote it. No other requirement, setting or prompt can weaken them.
+
+- **Original sentences.** Every sentence is newly written from an understanding of several papers. Never copy a sentence or a passage from a source, and never only swap words or change their order (patchwriting). Names, fixed technical terms and formulas may stay as they are.
+- **Free of plagiarism.** Ideas, findings and numbers from a source always carry its citation. New wording alone is not enough.
+- **Right citations.** Each citation points to a work that supports the sentence. Never invent a work, and never cite on a guess.
+- **Checked, not assumed.** Compare every draft with all introductions of the project, for copied passages and for sentences that stay too close to a source. Rewrite such passages and check them again. Show the user what is left; never hide it.
+- **Tested before release.** A way of writing drafts is offered only after a test on real papers shows no copied passages and correct citations.
+- **Honest.** The app can compare only with the texts that it has. Tell the user this, and recommend a plagiarism check of the final text by their university or journal.
+
 ### Extraction
 
 - Handle single-column and double-column layouts, unusual title pages, and scanned papers.
@@ -75,7 +86,8 @@ v2 must fix three problems in v1:
 
 - Produce 3 to 5 versions per run, with an adjustable length (default 1,500 to 2,500 words).
 - Write coherent, natural academic prose that matches the style of the author's five or samples published papers.
-- Offer a mode without an LLM, which selects sentences from the papers and needs no API key.
+- Offer an offline mode that needs no online model, no API key and no payment, and sends nothing over the internet. It uses only free, open-source tools, such as classical language processing or a small open model on the user's computer. It must write original sentences with right citations, like the online models. It must not put together sentences copied from the papers.
+- The user chooses in the app who writes: an online model, or a model on this computer. The local model must read long texts, is downloaded automatically like the readers, and is chosen by a test on real papers. Candidates: encoder-decoder models such as LongT5 and LED, and small open language models. Sentence transformers help to find and check sentences; they and BERT cannot write text themselves.
 - Let the user edit drafts. Save the edits and take them into account in later generations.
 - Process several folders in one run.
 
@@ -116,7 +128,7 @@ v2 must fix three problems in v1:
 Planned for later versions:
 
 - Input from DOCX, BibTeX, DOI or Zotero
-- Direct connections to other AI providers, and local models for drafting
+- Direct connections to other AI providers
 - Export to Markdown and PDF
 - A wide choice of citation styles
 

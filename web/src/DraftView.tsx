@@ -111,7 +111,7 @@ export function DraftView({ project, row, layout, stopping, refresh }: Props) {
               </button>
             </div>
             <span className="quiet" role="status">
-              {writing ? (stopping ? "Stopping…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words.toLocaleString()} words. Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}
+              {writing ? (stopping ? "Stopping…" : row.checking ? "Checking that every sentence is original…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words.toLocaleString()} words. Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}
             </span>
             {writing ? (
               <button className="push" disabled={stopping} data-tip="Stop all drafts of this run. What is written so far is kept and must be paid." onClick={() => act(() => ask("drafts/stop", "POST"))}>
@@ -139,12 +139,22 @@ export function DraftView({ project, row, layout, stopping, refresh }: Props) {
               <>
                 {draft.problems.length > 0 && (
                   <details className="problems" open>
-                    <summary data-tip="What the app found by itself, such as invented citations and copied passages">To check in this draft ({draft.problems.length})</summary>
+                    <summary data-tip="What the app found by itself, such as invented citations and sentences that are too close to a paper">To check in this draft ({draft.problems.length})</summary>
                     <ul>
                       {[...new Set(draft.problems.map((problem) => problem.message))].map((message) => (
                         <li key={message}>
                           <span className="flag">{message}</span>
-                          {draft.problems.map((problem, i) => problem.message === message && problem.text && <q key={i}>{problem.text}</q>)}
+                          {draft.problems.map((problem, i) => problem.message === message && problem.text && (
+                            <div key={i} className="found">
+                              <q>{problem.text}</q>
+                              {problem.source && (
+                                <p className="quiet">
+                                  Your paper says: “{problem.source.text}”{" "}
+                                  <button className="link" data-tip="Show the PDF of this paper" onClick={() => setPdf(problem.source!.paper)}>{problem.source.title}</button>
+                                </p>
+                              )}
+                            </div>
+                          ))}
                         </li>
                       ))}
                     </ul>

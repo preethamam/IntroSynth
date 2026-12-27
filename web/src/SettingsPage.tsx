@@ -69,10 +69,13 @@ export function SettingsPage() {
           ))}
         </fieldset>
         <label>
-          Highest cost of one run of drafts, in dollars
-          <input type="number" min={0.1} max={100} step={0.1} value={Number.isNaN(form.draft_limit) ? "" : form.draft_limit} onChange={(event) => change({ draft_limit: event.target.valueAsNumber })} required data-tip="The most that one run may cost, by the app's estimate" aria-describedby="limit-hint" />
+          Highest cost of one run of drafts
+          <span className="row money">
+            US$
+            <input type="number" min={0.1} max={100} step={0.1} value={Number.isNaN(form.draft_limit) ? "" : form.draft_limit} onChange={(event) => change({ draft_limit: event.target.valueAsNumber })} required data-tip="The most that one run may cost, by the app's estimate" aria-describedby="limit-hint" />
+          </span>
         </label>
-        <p className="quiet" id="limit-hint">The app does not start a run whose estimated cost is higher. A run is all drafts that you start together.</p>
+        <p className="quiet" id="limit-hint">The app does not start a run whose estimated cost is higher. A run is all drafts that you start together. The amount is in US dollars, because OpenRouter charges in them.</p>
         <div className="row">
           <button className="main" data-tip="Save the settings above">Save</button>
           {note && <span className={failed ? "error" : ""} role="status">{note}</span>}

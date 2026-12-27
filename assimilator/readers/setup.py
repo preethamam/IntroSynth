@@ -175,6 +175,7 @@ class ReaderSetup:
         python = self._packages("docling", *DOCLING_PACKAGES)
         self._read_test_page("docling", python)
         self._call("docling", "Downloading the language model", [python, "-m", "assimilator.references.judge", "2"], given=QUESTION)
+        self._call("docling", "Downloading the originality check", [python, "-m", "assimilator.drafting.closeness", "2"], given='["Cracks matter."]\n["Cracks matter."]\n')
         return {}
 
     def _paddle(self):

@@ -85,7 +85,7 @@ def draft_routes(project_of, summary, runs, models=None):
         if row["cost"] > options.cost * ROUNDING:
             raise HTTPException(409, "The price or the papers have changed. Look at the new cost, then press the button again.")
         if row["cost"] > limit:
-            raise HTTPException(409, f"This would cost more than your limit of ${limit:.2f} per run.")
+            raise HTTPException(409, f"This would cost more than your limit of US$ {limit:.2f} per run.")
         try:
             return {"ids": runs.start(project_id, project, material, model, options.model_dump(include={"prompt", "drafts", "words"}), key, limit)}
         except Busy:
@@ -94,7 +94,7 @@ def draft_routes(project_of, summary, runs, models=None):
     @routes.get("/projects/{project_id}/drafts")
     def list_drafts(project_id: str):
         state = runs.state() if runs.active(project_id) else {}
-        rows = [{**{name: draft[name] for name in ("id", "model_name", "created", "state", "error", "cost")}, "problems": len(draft["problems"]),
+        rows = [{**{name: draft[name] for name in ("id", "model_name", "created", "state", "error", "cost")}, "problems": len(draft["problems"]), "checking": draft["id"] in state.get("checking", ()),
                  "words": state.get("words", {}).get(draft["id"], 0) if draft["state"] == "writing" else count_words(draft["text"])} for draft in project_of(project_id).drafts()]
         return {"drafts": rows, "active": bool(state), "stopping": state.get("stopping", False), "busy": runs.active()}
 

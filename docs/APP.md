@@ -90,7 +90,11 @@ A model on the internet writes the drafts through [OpenRouter](https://openroute
 4. Read the drafts in the list **Drafts**. **Stop** ends the run; what is written so far is kept and must be paid.
 5. Click a citation to see what your papers say about that work, with the PDF beside the draft.
 
-**To check in this draft** lists invented works, citations in a form that the app can't check, and long passages copied from a paper. The app does not check whether a source really supports a sentence, so compare the two yourself.
+**To check in this draft** lists invented works, citations in a form that the app can't check, sentences that are too close to a paper, and sentences that were rewritten for that reason.
+
+The app compares every sentence with the introductions of your papers: 8 or more equal words in a row, and sentences in which only some words were swapped or moved. The model writes such sentences anew, at most twice, and the app checks them again. The cost is part of the estimate. The app knows only your papers, so have the final text checked with the plagiarism service of your university or journal.
+
+The app does not check whether a source really supports a sentence, so compare the two yourself.
 
 ## Lists of papers
 

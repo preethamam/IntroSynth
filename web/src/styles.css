@@ -121,6 +121,8 @@ label.inline { display: flex; align-items: center; gap: 0.5rem; }
 label.check { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; font-weight: 400; }
 fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 legend { font-weight: 500; padding: 0; margin-bottom: 0.4rem; }
+form .money { gap: 0.5rem; }
+.money input { width: 8rem; }
 form p.quiet { margin-top: -0.6rem; }
 form p.quiet.below { margin-top: 0; }
 form .row > .below { flex-basis: 100%; margin-bottom: 0; }
@@ -259,7 +261,10 @@ h2.first { margin-top: 0; }
 .request { white-space: pre-line; }
 .says { max-width: 60rem; }
 .says .link { white-space: normal; text-align: left; }
-.problems q { display: block; margin: 0.2rem 0 0.4rem; }
+.problems q { display: block; margin: 0.2rem 0; }
+.problems .found { margin-bottom: 0.7rem; }
+.problems .found p { margin: 0; }
+.problems .link { white-space: normal; text-align: left; }
 .papers .state { display: block; font-size: 0.85em; opacity: 0.8; }
 .review .intro { flex: 1; min-width: 0; }
 .review.pdf iframe { width: 100%; }

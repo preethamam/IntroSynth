@@ -3,7 +3,7 @@ import re
 
 TAG = re.compile(r"\[\s*(?:W\d+|\?)(?:\s*[,;]\s*(?:W\d+|\?))*\s*\]")
 OTHER_CITATION = re.compile(r"\[\d+(?:\s*[-–,]\s*\d+)*\]|\([A-Z][^()]{1,60}?(?:et al\.?|and [A-Z]\w+)?,? (?:19|20)\d\d[a-z]?\)|\bW\d+\b")
-COPIED = 12  # words in a row
+COPIED = 8  # words in a row
 
 
 def cited(text):
@@ -43,15 +43,15 @@ def clean(text, known):
     return cleaned, problems
 
 
-def _words(text):
+def words_of(text):
     return re.findall(r"\w+", TAG.sub(" ", text).lower())
 
 
 def copied(text, source):
     """Passages with many words in a row that also stand in one of the introductions."""
-    there = _words(source)
+    there = words_of(source)
     known = {tuple(there[i:i + COPIED]) for i in range(len(there) - COPIED + 1)}
-    problems = []
+    passages = []
     for paragraph in text.split("\n\n"):
         bare = plain(paragraph)
         places = [(match.start(), match.end()) for match in re.finditer(r"\w+", bare)]
@@ -62,8 +62,8 @@ def copied(text, source):
             while end <= len(words) - COPIED and tuple(words[end:end + COPIED]) in known:
                 end += 1
             if end > at:
-                problems.append({"code": "copied", "message": "These words are also in one of the introductions. Write them in your own way.", "text": bare[places[at][0]:places[end + COPIED - 2][1]]})
+                passages.append(bare[places[at][0]:places[end + COPIED - 2][1]])
                 at = end + COPIED - 1
             else:
                 at += 1
-    return problems
+    return passages

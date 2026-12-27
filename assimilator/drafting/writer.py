@@ -29,12 +29,12 @@ class DraftError(Exception):
         self.again, self.wait = again, wait  # nothing was written yet, so another try is safe
 
 
-def body(model, messages, words, sent, session):
+def body(model, messages, words, sent, session, thinking=THINKING):
     read, write = price(model, sent)
     return {
         "model": model["id"], "messages": messages, "stream": True, "session_id": session,
-        "max_tokens": int(words * TOKENS_PER_WORD * SPARE) + (THINKING if model["thinks"] else 0),
-        **({"reasoning": {"effort": "low"} if model["id"].startswith(LEVELS) else {"max_tokens": THINKING}} if model["thinks"] else {}),
+        "max_tokens": int(words * TOKENS_PER_WORD * SPARE) + (thinking if model["thinks"] else 0),
+        **({"reasoning": {"effort": "low"} if model["id"].startswith(LEVELS) else {"max_tokens": thinking}} if model["thinks"] else {}),
         # Unpublished work must not be collected, and no company may charge more than the page has shown
         "provider": {"data_collection": "deny", "max_price": {"prompt": round(read * 1e6 * 1.001, 6), "completion": round(write * 1e6 * 1.001, 6)}},
     }

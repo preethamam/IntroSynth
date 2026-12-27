@@ -48,8 +48,8 @@ def test_a_text_without_problems():
 def test_copied_words():
     source = "Before. Cracks in concrete bridges are one of the first signs of damage that inspectors look for every year [W1]. After."
     problems = copied("My own start: cracks in concrete bridges are one of the first signs of damage [W2] that inspectors look for, and more.", source)
-    assert [problem["text"] for problem in problems] == ["cracks in concrete bridges are one of the first signs of damage that inspectors look for"]
-    assert copied("Cracks in concrete bridges are one of the first signs. That is all.", source) == []
+    assert problems == ["cracks in concrete bridges are one of the first signs of damage that inspectors look for"]
+    assert copied("Cracks in concrete bridges are one of them. That is all.", source) == []
 
 
 # What is asked
@@ -203,7 +203,7 @@ def test_failures(project):
 
 
 def test_paid_text_is_kept_if_a_check_fails(project, monkeypatch):
-    monkeypatch.setattr("assimilator.drafting.runs.copied", lambda *_: 1 / 0)
+    monkeypatch.setattr("assimilator.drafting.runs.make_original", lambda *_: 1 / 0)
     draft = go(project, good(), {**OPTIONS, "drafts": 1})[0]
     assert (draft["state"], draft["text"], draft["cost"]) == ("failed", "Cracks matter [W1].", 0.01)
 

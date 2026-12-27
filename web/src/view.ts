@@ -1,7 +1,8 @@
 import { type RefObject, useLayoutEffect } from "react";
 import { ask, type Category, type PaperRow } from "./api";
 
-export const money = (cost: number) => (cost < 0.01 ? "< $0.01" : `$${cost.toFixed(2)}`);
+/** OpenRouter asks for US dollars everywhere. The number looks as it is usual in the user's region. */
+export const money = (cost: number) => `${cost < 0.01 ? "< " : ""}US$\u00a0${Math.max(cost, 0.01).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const SUBTITLE = "Cited introductions from your research papers";
 

@@ -17,7 +17,7 @@ interface Model {
   best_value: boolean; // no cheaper model is as good
 }
 
-const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)" };
+const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source (at most)" };
 
 interface Options {
   model: string;
@@ -226,7 +226,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
         <section className="panel" aria-live="polite">
           <h2>Total cost: about {money(model.cost)}</h2>
           <p>
-            For {drafts} by {model.name}. This is an estimate. The app counts a little more text than it expects.
+            For {drafts} by {model.name}. This is an estimate in US dollars, which OpenRouter charges. The app counts a little more text than it expects.
           </p>
           <table className="costs">
             <thead>
@@ -241,7 +241,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
               {model.parts.map((part) => (
                 <tr key={part.name}>
                   <td>
-                    {["draft", "thinking"].includes(part.name) ? "Written: " : "Read: "}
+                    {["draft", "thinking", "rewriting"].includes(part.name) ? "Written: " : "Read: "}
                     {PARTS[part.name]}
                     <span className="quiet">{part.name === "introductions" ? ` (${estimate.papers} papers)` : part.name === "works" ? ` (${estimate.works.toLocaleString()} works)` : part.name === "draft" ? ` (${options.words.toLocaleString()} words)` : ""}</span>
                   </td>
@@ -262,7 +262,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           </table>
           <p className="quiet">Models count text in tokens. A token is about three quarters of an English word. The model reads all introductions again for each draft.</p>
           {!model.fits && <p className="notice bad">This is too much text for this model. Choose another one, or leave out some papers.</p>}
-          {model.cost > estimate.limit && <p className="notice warn">This is more than your limit of ${estimate.limit.toFixed(2)} per run. Choose fewer drafts or a cheaper model, or change the limit in the settings.</p>}
+          {model.cost > estimate.limit && <p className="notice warn">This is more than your limit of {money(estimate.limit)} per run. Choose fewer drafts or a cheaper model, or change the limit in the settings.</p>}
           {estimate.to_review > 0 && <p className="notice warn">Papers still to review: {estimate.to_review}. They are not used.</p>}
           {key && !key.saved && <p className="notice warn">You need an OpenRouter key to write drafts. <a href="#/settings" data-tip="Open the settings">Add it in the settings</a>.</p>}
           <p className="quiet">When you write drafts, the introductions of these papers, their reference details and your text are sent to OpenRouter and to the company that runs the model. Your PDFs stay here.</p>
