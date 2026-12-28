@@ -90,6 +90,7 @@ export function Home({ place, projects, job, changed }: Props) {
       </div>
       {here.length > 0 && <p className="quiet">{ABOUT[place]}</p>}
       {projects.length === 0 && <p>A project is one folder of papers on the same topic. The app reads their introductions so that you can check them.</p>}
+      {projects.length === 0 && place === "" && <p>New here? <a className="button" href="#/help/video" data-tip="See the whole app in under five minutes">Watch the video</a> <a className="button" href="#/help/first" data-tip="A complete example, step by step">Your first project</a></p>}
       {showForm && <NewProject cancel={projects.length ? () => setAdding(false) : undefined} />}
       {note && (
         <p className="notice bad" role="alert">

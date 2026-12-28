@@ -1,0 +1,199 @@
+WEBVTT
+
+00:00.600 --> 00:05.353
+Welcome to IntroSynth. It reads the introductions of your research papers,
+
+00:05.353 --> 00:10.492
+checks their citations, and helps you to write a cited introduction of your own.
+
+00:10.492 --> 00:12.227
+This tour shows every step.
+
+00:12.827 --> 00:16.590
+On the first start, the app installs its reading tools by itself.
+
+00:16.590 --> 00:20.528
+That takes about fifteen minutes, and you don't have to do anything.
+
+00:21.531 --> 00:23.812
+Everything begins with a project.
+
+00:23.812 --> 00:27.269
+A project is one folder of PDFs on the same topic.
+
+00:27.269 --> 00:30.448
+Press Choose folder, and look for your folder.
+
+00:35.482 --> 00:37.534
+The app counts the PDFs in it.
+
+00:37.534 --> 00:42.186
+Here there are four. Press Use this folder, and then Create project.
+
+00:42.186 --> 00:45.402
+Your PDFs are never changed, moved or uploaded.
+
+00:47.529 --> 00:50.704
+Now press Start. The app reads every introduction,
+
+00:50.704 --> 00:55.785
+links each citation to its reference, and looks up the reference details online.
+
+00:56.796 --> 01:00.575
+We skip the waiting here. These four papers take about a minute.
+
+01:00.575 --> 01:04.945
+A large folder takes longer, but you can review finished papers meanwhile.
+
+01:05.952 --> 01:07.909
+The papers are sorted into lists.
+
+01:07.909 --> 01:10.223
+Ready means that the app has no doubts.
+
+01:10.223 --> 01:12.714
+To review means that it wants you to look.
+
+01:13.717 --> 01:15.635
+Let's open the paper to review.
+
+01:15.635 --> 01:20.770
+The PDF is on the left, and the introduction that the app has read is on the right.
+
+01:20.770 --> 01:21.760
+Compare the two.
+
+01:23.792 --> 01:25.376
+Every citation is a button.
+
+01:25.376 --> 01:28.368
+Click one, and you see the work that it stands for,
+
+01:28.368 --> 01:29.658
+with its full details.
+
+01:30.666 --> 01:32.896
+An amber citation needs your help.
+
+01:32.896 --> 01:36.634
+This paper cites number seven, but its list ends at four.
+
+01:36.634 --> 01:40.372
+The sentence speaks of the same review as the one before.
+
+01:41.385 --> 01:43.945
+So we open the whole list, tick reference three,
+
+01:43.945 --> 01:45.012
+and save the choice.
+
+01:49.338 --> 01:52.372
+If the text has a mistake, press Edit and correct it.
+
+01:52.372 --> 01:54.778
+If everything is right, press Looks right.
+
+01:58.086 --> 02:00.578
+Now all papers are ready, and we can write.
+
+02:00.578 --> 02:01.563
+Press New drafts.
+
+02:03.605 --> 02:07.108
+First, describe your paper: the topic, your contributions,
+
+02:07.108 --> 02:11.456
+and what to stress. The more you say here, the better the draft becomes.
+
+02:15.603 --> 02:18.718
+Choose how many drafts you want, and how long they should be.
+
+02:20.345 --> 02:23.307
+Then choose who writes. Online models cost money,
+
+02:23.307 --> 02:26.027
+and the app shows the price before you start.
+
+02:26.027 --> 02:30.862
+For these, you need a key from OpenRouter, which you enter once in the settings.
+
+02:31.863 --> 02:33.990
+Or choose a model on this computer.
+
+02:33.990 --> 02:36.846
+It is free and sends nothing over the internet,
+
+02:36.846 --> 02:38.912
+but it needs a good graphics card.
+
+02:38.912 --> 02:40.674
+We take the small one, Gemma.
+
+02:44.801 --> 02:49.649
+Press Write. After the writing, the app checks every citation against your papers.
+
+02:49.649 --> 02:53.078
+Sentences that are too close to a source are written anew.
+
+02:54.081 --> 02:56.897
+This takes a few minutes, so we skip the waiting again.
+
+02:59.082 --> 03:02.573
+Here is the draft. Models make mistakes, so always check it.
+
+03:02.573 --> 03:05.482
+At the top, the app lists what you should look at.
+
+03:06.500 --> 03:11.432
+Click a citation in the draft, and the app shows what your papers say about that work,
+
+03:11.432 --> 03:12.751
+with the PDF beside it.
+
+03:14.943 --> 03:17.107
+Do you want something to be different?
+
+03:17.107 --> 03:18.701
+Use the box below the draft.
+
+03:18.701 --> 03:21.435
+To change only a part, select it with the mouse,
+
+03:21.435 --> 03:22.687
+and say what you want.
+
+03:32.228 --> 03:34.916
+The app makes a new version, and keeps the old one.
+
+03:38.409 --> 03:41.415
+The button Changes shows exactly what is different.
+
+03:41.415 --> 03:44.361
+You can go back to an earlier version at any time.
+
+03:48.548 --> 03:51.499
+References lists all works that the draft cites.
+
+03:51.499 --> 03:55.801
+To use the draft, select the text, and copy it into your own document.
+
+03:59.511 --> 04:02.526
+The question mark at the bottom left opens the help,
+
+04:02.526 --> 04:04.788
+with a detailed guide and a search box.
+
+04:04.788 --> 04:08.557
+And if you rest the mouse on a button, it tells you what it does.
+
+04:18.744 --> 04:22.866
+One last thing. A draft is a starting point, not a finished text.
+
+04:22.866 --> 04:25.974
+Read it, check the sources, and make it your own.
+
+04:25.974 --> 04:27.623
+Good luck with your paper!
+
+04:27.623 --> 04:30.413
+This is the end of the IntroSynth tutorials.

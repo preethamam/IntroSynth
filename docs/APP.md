@@ -37,6 +37,10 @@ python -m introsynth app
 
 Run the first two commands only once, or after an update of the code. `python -m introsynth app --browser` opens the app in the browser instead, which helps when you work on the pages. On Linux, the window needs GTK or Qt; see [pywebview](https://pywebview.flowrl.com/guide/installation.html).
 
+## Learn it
+
+**Help** in the app (the question mark at the bottom left, or the **F1** key) is a detailed guide for new users: what you need, a first project step by step, the colours and signs, how to describe your paper to a model, how to get an OpenRouter key, common questions and solutions to problems. It has pictures, a search box and a [video](../web/public/guide/tour.mp4) that shows the whole app in under five minutes, with captions. Everything works without the internet. This page is a shorter version.
+
 ## Use it
 
 1. **Make a project.** Choose a folder of PDFs on one topic. Files in subfolders are not used.
@@ -103,6 +107,25 @@ The app also compares every citation with what the papers of the project say abo
 
 A model on this computer does this check for nothing, also for online drafts, if one is downloaded. Otherwise the online model does it, and the cost is part of the estimate.
 
+### Change a draft
+
+The box below a draft makes a new version of it:
+
+1. To change only a part, select it in the text. Otherwise the request is about the whole draft.
+2. Write what should be different, for example "Shorten the second paragraph".
+3. Choose the model. The app shows what the change will cost; a model on this computer is free.
+4. Press **Make a new version**.
+
+The model gives only the changed paragraphs or the text for the selected sentences, and the app puts them into the draft. So everything else stays word for word the same. The earlier version stays too: the list above the text opens every version with its request, and **Changes** shows what is different.
+
+The app checks the citations and the originality of every new sentence, and no request can turn this off. A passage that had citations must keep at least one. New sentences that still copy a paper after the rewriting are left out, also if you ask for a quotation. If sentences have lost their citation, they are listed.
+
+A model on this computer first plans which paragraphs to change, and reads at most six papers for each. In small tests with a draft of about 800 words, a change took between 10 seconds and 3 minutes. With online models, three changes of a draft of about 370 words took 21 to 23 seconds each and cost US$ 0.005 to 0.015, much less than the estimates of US$ 0.10 to 0.20.
+
+### Use the text
+
+Select the text of a draft, copy it and paste it into your document. **References** above the text shows the list of the cited works, with the same numbers; copy it in the same way. Typing in a draft inside the app and saving it as a Word or LaTeX file are not possible yet.
+
 ## Lists of papers
 
 | List | Meaning |
@@ -117,6 +140,7 @@ A model on this computer does this check for nothing, also for online drafts, if
 - **Email for Crossref** (optional): Crossref answers faster if it has a contact address. The address goes only to Crossref.
 - **Processor use:** 80% unless you change it.
 - **Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher.
+- **Highest cost of all changes of one draft:** the limit for the changes in the box below a draft, US$ 2 unless you change it. It is separate from the limit for a run, and deleted versions count too.
 - **Model on this computer:** download it, delete it, or choose a folder on another drive before the download.
 - **OpenRouter key:** needed only for online models. It is kept in the password store of your computer (on Windows: Credential Manager), not in a file.
 - **Graphics cards:** all cards with enough free memory are used unless you untick them.
@@ -126,3 +150,14 @@ A model on this computer does this check for nothing, also for online drafts, if
 Projects and settings are in `%APPDATA%\IntroSynth` on Windows, `~/Library/Application Support/IntroSynth` on macOS and `~/.config/IntroSynth` on Linux. Each project is one file, and the folder of PDFs is never changed. The reading tools and their models are in `%LOCALAPPDATA%\IntroSynth\reader` on Windows.
 
 Only your own computer can reach the app, and only through the address that it opens.
+
+## Make the video again
+
+The video and the pictures of the guide (`web/public/guide/`) are recorded from the real app by the scripts in `scripts/guide_video/`. After a change that they show, record them again:
+
+1. Make a folder for the work, and in it a Python environment with `playwright`, `kokoro-onnx`, `soundfile`, `imageio-ffmpeg` and `pillow`. Put the speech model [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) there as `kokoro.onnx` and `voices.bin`. You also need the model Gemma 4 E4B.
+2. Make the PDFs of the sample papers with `python sample_papers.py "D:\Papers\Bridge cracks"`.
+3. Change the words or the steps in `tour.py`, then run `python record.py voice <work folder>`.
+4. Start the app with `python demo_app.py <empty folder> <settings.json>`. It has its own projects and settings, and can't see your key. Leave its window open and don't touch it.
+5. Run `python record.py tour <work folder>`, then `python record.py edit <work folder> web/public/guide/tour.mp4`.
+6. Look at the video and the pictures. They must not show private names, folders or keys.

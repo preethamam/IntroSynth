@@ -1,0 +1,326 @@
+export type Part =
+  | string // a paragraph
+  | string[] // a list
+  | { steps: string[] }
+  | { picture: string; shows: string } // a file in public/guide, made by scripts/guide_video
+  | { video: string };
+
+export interface Topic {
+  id: string;
+  group: string;
+  hint: string; // one line under the title, and the tooltip in the list of topics
+  title: string;
+  text: Part[]; // **bold** for the words on the buttons
+  go?: [string, string]; // a button to the page that the topic is about
+}
+
+/** The guide. Keep it in step with the app, with docs/APP.md and with the video (scripts/guide_video). */
+export const TOPICS: Topic[] = [
+  {
+    id: "start",
+    group: "First steps",
+    hint: "What the app does, and where to begin",
+    title: "Welcome",
+    text: [
+      "IntroSynth helps you to write the introduction of a research paper. It reads the introductions of the papers that you have collected, links every citation to its reference, and lets a model write drafts from them. Every statement in a draft leads back to its source, so that you can check it.",
+      "This is the whole way, from papers to draft:",
+      { steps: ["**Collect** PDFs on one topic in one folder.", "**Make a project** from this folder.", "Press **Start**. The app reads the papers.", "**Review** the papers that the app has doubts about.", "Press **New drafts** and describe your own paper. A model writes the drafts.", "**Check** the draft against its sources, and ask for changes.", "**Copy** the text into your document, and make it your own."] },
+      "The first time, watch the video or follow the topic “Your first project”. After that, use this guide to look things up: type a word into the search box, for example “cost” or “amber”.",
+      "Every control explains itself: rest the mouse on a button, a field or a column title. **F1** opens this guide from any page.",
+    ],
+  },
+  {
+    id: "video",
+    group: "First steps",
+    hint: "The whole app in under five minutes, with captions",
+    title: "Watch the video",
+    text: [
+      { video: "/guide/tour.mp4" },
+      "The video shows every step with four small sample papers, from the empty app to a finished draft. It is part of the app, so it plays without the internet. The button with the four corners makes it as large as the screen. The voice is made by a computer.",
+      "Waiting times are cut. With the video's four papers, the reading took about one minute and the draft about one and a half, on a computer with strong graphics cards. On other computers, both take longer.",
+    ],
+  },
+  {
+    id: "need",
+    group: "First steps",
+    hint: "Computer, disk space, internet and papers",
+    title: "What you need",
+    text: [
+      ["**Disk space:** 17 GB for the reading tools, which the app installs on the first start. A model on this computer needs 5 or 17 GB more. You can keep it on another drive.", "**Internet:** for the installation, to look up reference details, and for online models.", "**Graphics card:** not required. With an NVIDIA card that has 6 GB of free memory or more, the app reads more accurately and much faster. A model on this computer needs such a card.", "**Money:** nothing, unless you use online models. For those you pay the company OpenRouter for each draft."],
+      "**The first start.** The app installs its reading tools by itself. This takes about 15 minutes, or longer with a slow connection. **All projects** shows how far it is. You can already make a project meanwhile. If you close the app, the installation continues the next time.",
+      "**Which papers?** The introduction can only be as good as the papers behind it:",
+      ["Put PDFs on **one topic** into one folder. For another topic, make another project.", "Choose papers whose introductions discuss the work that you want to cite. A draft can cite your papers and the works that they cite, and nothing else.", "Files in subfolders are not used, and files other than PDFs are ignored.", "Scanned papers work too, but take longer. Check them with more care.", "Begin with 5 to 20 papers. You can add more at any time."],
+    ],
+  },
+  {
+    id: "first",
+    group: "First steps",
+    hint: "A complete example, step by step",
+    title: "Your first project",
+    text: [
+      "Take about five papers for the first try. Then you see every part of the app quickly.",
+      { steps: [
+        "Put the PDFs into a new folder, for example “Bridge cracks”.",
+        "In the app, open **All projects**. Press **New project** if you don't see the field for the folder.",
+        "Press **Choose folder**. Open your folder by clicking its name, and check the number of PDF files at the bottom. Press **Use this folder**, then **Create project**.",
+        "Press **Start**, and wait until the page says “Finished”.",
+        "On the left, look at the list **To review**. Click the first paper in it.",
+        "Compare the text on the right with the PDF beside it. Does it begin and end where the introduction does?",
+        "Click each amber citation. Tick the reference that the paper means, and press **Save choice**.",
+        "Press **Looks right**. The next paper opens. Go on until “To review” is empty.",
+        "Press **New drafts**, above the list of papers. Fill in your topic and your contributions.",
+        "Choose **1** draft with **500** words, so that the first try is quick and cheap.",
+        "Choose who writes, and press the **Write** button at the end of the page.",
+        "When the draft is finished, click some of its citations and compare the sentences with their sources.",
+        "In the box below the draft, write what should be different, and press **Make a new version**.",
+      ] },
+      "Nothing can go wrong here: your PDFs are never changed, and you can delete the project at any time.",
+    ],
+    go: ["#/", "Go to All projects"],
+  },
+  {
+    id: "signs",
+    group: "First steps",
+    hint: "What the colours and signs mean, and the words of this guide",
+    title: "Colours, signs and words",
+    text: [
+      ["**Blue citation:** linked to its reference. Click it to see the work.", "**Amber citation:** the app is not sure which work is meant. Click it and choose.", "**Tick beside a paper:** you have checked it.", "**Dot beside a paper:** it has changes that you have not saved yet.", "**Dot in the outline:** this paragraph has a citation to check.", "**Amber text:** a doubt that you should look at. Your work is not lost.", "**Red text:** something did not work. The text says what to do.", "**Grey button:** not possible now. Rest the mouse on it to see why."],
+      "Some words that the app uses:",
+      ["**Project:** one folder of PDFs with everything that you and the app have done with it.", "**Citation:** the sign in a text, such as [3].", "**Reference:** the entry in the list at the end of a paper, with authors, title and year.", "**Work:** a cited publication. The same work can be a reference in many of your papers.", "**Model:** a program that writes text, such as those behind well-known chat services.", "**Token:** the unit in which models count text. It is about three quarters of an English word.", "**Run:** all drafts that you start together.", "**Version:** a draft after a change. The earlier one stays."],
+    ],
+  },
+  {
+    id: "project",
+    group: "Your papers",
+    hint: "Turn a folder of PDFs into a project",
+    title: "Make a project",
+    text: [
+      { steps: ["Open **All projects** and press **New project**.", "Press **Choose folder**. On the left are the usual places, on the right the folders inside. Click a folder to open it, or press **Up** to go back. You can also paste a path and press **Go**.", "Check the number of PDF files below the list. If it is 0, you are in the wrong folder.", "Press **Use this folder**. Change the name if you like, then press **Create project**."] },
+      { picture: "folder", shows: "The window to choose a folder, with the number of PDF files at the bottom" },
+      "The app never changes, moves or deletes your PDFs. It remembers where the folder is, so if you move or rename the folder later, the app can't find the papers any more.",
+    ],
+    go: ["#/", "Go to All projects"],
+  },
+  {
+    id: "read",
+    group: "Your papers",
+    hint: "Start, stop and continue, and the reading modes",
+    title: "Read the papers",
+    text: [
+      "Open the project and press **Start**. The app works in three steps:",
+      { steps: ["It reads the introductions from the PDFs.", "It links each citation to its entry in the reference list.", "It looks up the details of the references online, and settles citations that were unclear."] },
+      { picture: "progress", shows: "The progress of a run, with the button Stop" },
+      ["The progress is at the top of the project. On other pages, it is near the bottom of the left pane.", "You can review finished papers meanwhile.", "The first look-up of a large folder takes longest. The app remembers the answers.", "**Stop** keeps everything that is finished. Press **Continue** later to do the rest.", "After you add PDFs to the folder, press **Update** at the top left. Only the new ones are read. Papers that you have reviewed or edited are never read again."],
+      "The reading mode, on the project's **Overview**, decides which tool reads the papers:",
+      ["**Automatic** uses the accurate tool if your graphics card is suitable, and the faster one if not. This is the best choice for most people.", "**Best accuracy** always uses the accurate tool. It is slow without a suitable graphics card.", "**Faster** makes more mistakes."],
+    ],
+  },
+  {
+    id: "lists",
+    group: "Your papers",
+    hint: "Where everything is in an open project",
+    title: "The project page",
+    text: [
+      "A project looks like an editor: your papers are on the left, the PDF is in the middle and the introduction on the right. It opens with the paper that you had open last.",
+      { picture: "review", shows: "An open project: the papers on the left, the PDF in the middle, the introduction on the right" },
+      ["**Overview**, above the papers, shows the folder, the reading mode and a table of all papers.", "**New drafts** is where a model writes for you.", "**Search titles** finds a paper by the words of its title.", "**Outline**, below the papers, shows how each paragraph starts. Click one to go there.", "The three buttons at the top right show only the PDF, both, or only the text.", "Drag the lines between the parts to change their width. The cross hides the list of papers.", "The far left strip leads to all projects, the archive, the trash, the settings and this guide."],
+      "The papers are in four lists. Click the name of a list to fold it:",
+      ["**To review:** the app has a doubt about the text or a citation. The doubt is shown above the text.", "**Ready:** the app has no doubts, or you accepted the paper. Only these papers are used for drafts.", "**Failed:** no introduction was found. If the PDF has one, open the paper, press **Edit** and paste it in.", "**Left out:** papers that you don't want to use."],
+    ],
+  },
+  {
+    id: "review",
+    group: "Your papers",
+    hint: "Compare an introduction with its PDF",
+    title: "Review a paper",
+    text: [
+      "A mistake in the text can become a mistake in your draft. So look at every paper in the list **To review**, and if you have time, also at those in **Ready**. You don't have to read each word. Check these things:",
+      ["Does the text begin with the first sentence of the introduction, and end with the last one?", "Are all paragraphs there, in the right order?", "Is something in it that does not belong there, such as a caption, a footnote or a page header?", "Are there amber citations?"],
+      "Then use the buttons above the text:",
+      ["**Looks right** accepts the paper and opens the next one.", "**Edit** lets you correct the text. Leave an empty line between paragraphs, then press **Save changes**. The app links the citations again. **Undo my edits** brings the app's text back.", "**Leave out** sets the paper aside. It is not used for drafts, but it is not deleted."],
+      "The arrows above the text go to the previous and the next paper. They also show the papers that you have just settled, so you can go back to a mistake. **Undo “Looks right”** takes your approval back.",
+      "**Removed from the text**, below the introduction, lists what the app took out, such as captions and page headers. If something is missing in the text, look there first.",
+    ],
+  },
+  {
+    id: "citations",
+    group: "Your papers",
+    hint: "Make sure that every citation has the right reference",
+    title: "Check the citations",
+    text: [
+      "Click a citation in the text to see the works that it cites. **Change** lets you pick others.",
+      "An amber citation could not be linked with certainty, for example because of a misprint in the paper:",
+      { steps: ["Click it, or press **Show** above the text.", "Read the reason, and look at the place in the PDF.", "Tick the right references. If the right one is not among the likely ones, press **Show all**. You can search the list by author, title, year or number.", "Press **Save choice**. If none of them fits, press **None of these**."] },
+      { picture: "amber", shows: "An amber citation, with the reason and the references to choose from" },
+      "**References cited**, above the text, lists every reference of the introduction. Click a citation there to see it in the text.",
+      "If a citation was unclear at first, the app looked for evidence in the PDF and online. It gives its reason in the list, so you can check it. Your own choice always counts more than the app's.",
+    ],
+  },
+  {
+    id: "drafts",
+    group: "Your drafts",
+    hint: "Let a model write introductions from your papers",
+    title: "Write drafts",
+    text: [
+      { steps: ["Press **New drafts**, above the list of papers.", "Describe your paper. The next topic shows how.", "Choose the number of drafts and their length. The length is a goal; a draft can be shorter or longer.", "Choose who writes: an online model, or a model on this computer. The topic “Choose a model” helps.", "Look at the cost, and press **Write**. Nothing is sent or paid before that."] },
+      { picture: "request", shows: "The page New drafts, with the request, the number of drafts and their length" },
+      "Only papers in the list **Ready** are used. The page tells you if papers are still to review.",
+      "The drafts appear in the list **Drafts**, and you can read them while they are being written. You can leave the page or use other programs meanwhile. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.",
+      "After the writing, the app checks each draft: do the citations fit, and is every sentence original? Weak sentences are corrected or written anew. This takes a moment longer, but saves you work.",
+    ],
+  },
+  {
+    id: "request",
+    group: "Your drafts",
+    hint: "What to tell the model, with an example",
+    title: "Describe your paper well",
+    text: [
+      "The model knows your papers, but not your own work. What you write in the box **What should the introduction be like?** decides how useful the draft is. Tell it:",
+      ["**Your topic**, in one sentence.", "**Your contributions**: what is new in your paper? Two or three points are enough.", "**The research gap**: what is missing in the earlier work?", "**The order**: what should come first, and how should the work be grouped?", "**What to stress or leave out**, and for which readers you write."],
+      "An example:",
+      ["“Write the introduction of a research paper on finding cracks in photographs of bridges. Begin with why inspection matters. Group the earlier work into edge detection, classification and segmentation, and say where each falls short. Leave out crack repair.”", "“My topic: finding cracks with a small set of training images.”", "“My contributions: a public set of labelled bridge photographs, and a test of how many images a detector needs.”"],
+      "Good to know:",
+      ["Describe your results only as far as you want them in the text. The model must not invent any.", "You can write “compare the methods in detail” or “no more than four paragraphs”.", "The app sees to citations and originality by itself. You need not ask for them, and no request can turn these rules off.", "The box keeps your text for the next time."],
+    ],
+  },
+  {
+    id: "models",
+    group: "Your drafts",
+    hint: "Online or on this computer, quality and cost",
+    title: "Choose a model",
+    text: [
+      "**Online model:** for any computer, and usually quicker. You pay for each draft, and the introductions of your papers are sent to the company that runs the model.",
+      "**Model on this computer:** free, and nothing is sent. It needs an NVIDIA graphics card and takes some minutes:",
+      ["**Gemma 4 E4B** is small: it needs a card with 6 to 8 GB of memory and a download of 5 GB. It can't read very many papers at once.", "**Qwen3.8 27B** is larger: it needs about 21 GB, on one card or several together, and a download of 17 GB."],
+      "Press **Download** the first time. **Choose another folder** before the download if your drive C has little space.",
+      { picture: "models", shows: "The table of online models with their quality and cost" },
+      "In the table of online models:",
+      ["**Quality** is a general score for language models. It does not measure how well a model writes introductions.", "**Total cost** is the app's estimate for all drafts of this run. It is on the high side, so you usually pay less.", "**Best within your limit** marks the app's suggestion. If you are not sure, take it.", "**Best for its price** means that no cheaper model has a better score.", "Click a column title to sort. **More frontier models** shows further ones."],
+      "To save money, write fewer or shorter drafts, take a cheaper model, or leave out papers that you don't need. Every draft is a new reading of all introductions, so many papers cost more.",
+    ],
+  },
+  {
+    id: "key",
+    group: "Your drafts",
+    hint: "Needed once, only for online models",
+    title: "Get an OpenRouter key",
+    text: [
+      "OpenRouter is a company that gives access to the models of many others with one account. You pay OpenRouter directly; the makers of IntroSynth get nothing. A key is a long password that lets the app use your account.",
+      { steps: ["Open openrouter.ai in your browser and make an account.", "Buy some credit there. A small amount is enough for a first try: the app shows the cost of each run before you start it.", "Open openrouter.ai/keys and make a new key. Give it a **spending limit**, so that it can never cost more than you want.", "Copy the key at once. OpenRouter shows it only this one time.", "In the app, open **Settings**, paste the key into **OpenRouter key** and press **Save key**."] },
+      "The app checks the key and keeps it in the password store of your computer, not in a file. It never shows the key again, only its last characters.",
+      "Never send the key to anyone and never put it into a document. If someone else may have seen it, delete it at OpenRouter and make a new one.",
+      "The app has two limits of its own on the **Settings** page: one for each run of drafts, and one for all changes of one draft. It does not start anything whose estimate is higher.",
+    ],
+    go: ["#/settings", "Go to Settings"],
+  },
+  {
+    id: "check-draft",
+    group: "Your drafts",
+    hint: "Compare a draft with its sources",
+    title: "Check a draft",
+    text: [
+      "Models make mistakes, also good ones. You are the author, so check a draft before you use it:",
+      { steps: ["Read **To check in this draft**, above the text. The app lists there what it found by itself.", "Click a citation. Below the text, you see what your papers say about that work. The sentences most like the draft come first, and the PDF opens beside it.", "Does the source really say this? If not, change the sentence or take it out.", "Look especially at sentences with numbers, comparisons, and words such as “first”, “best” or “always”."] },
+      { picture: "draft", shows: "A citation of a draft with its source: the PDF in the middle, the sentences of your papers at the bottom right" },
+      "**To check in this draft** can contain:",
+      ["Citations of works that the model invented. The app has taken them out.", "Citations in a form that the app can't check.", "Citations that may not fit their sentence, with the reason.", "Sentences that are too close to a paper. Write these in your own way.", "Sentences that the app had corrected or rewritten. Check that they still say the right thing."],
+      "**Originality.** The app compares every sentence with the introductions of your papers. It finds copied words and also sentences in which only some words were swapped or moved. The model writes these anew, and the app checks them again. The app knows only your papers, so before you submit the text, have it checked with the plagiarism service of your university or journal.",
+      "**Citations.** The app also compares every citation with what your papers say about the cited work. This check is good, but not perfect: it can miss a wrong citation or doubt a right one. It is free if a model for this computer is downloaded, also for online drafts. Otherwise the online model does it, and the cost is part of what you saw before the run.",
+      "**References**, above the text, lists all cited works. **Delete** removes the draft forever.",
+    ],
+  },
+  {
+    id: "change-draft",
+    group: "Your drafts",
+    hint: "Ask for changes, and compare versions",
+    title: "Change a draft",
+    text: [
+      "The box below a draft lets a model change it:",
+      { steps: ["To change only a part, select it in the text with the mouse. Otherwise the request is about the whole draft.", "Write what should be different.", "Choose the model. The app shows what the change will cost. A model on this computer is free.", "Press **Make a new version**. Nothing is sent or paid before that."] },
+      { picture: "change", shows: "The box below a draft, with one sentence selected and a request" },
+      "Requests that work well are short and ask for one thing:",
+      ["“Shorten the second paragraph.”", "“Say this more simply.”", "“Say more about methods that need few images.”", "“Begin with the safety of bridges, not with the methods.”", "“Delete the last paragraph.”"],
+      "The earlier version always stays. Everything that you did not ask to change stays word for word the same.",
+      ["The list above the text opens the other versions. To go back, open an earlier version and work on from there.", "**Changes** shows what is different from another version.", "**Delete** removes only the version that is open. **Delete all versions** is at the end of the text."],
+      { picture: "changes", shows: "The view Changes: new text is underlined, old text is crossed out" },
+      "The rules for citations and originality hold for every change. The app checks every new sentence. It does not accept a passage that has lost all its citations, and leaves out new sentences that copy a paper.",
+      "All changes of one draft together have their own limit, which you set on the **Settings** page.",
+    ],
+  },
+  {
+    id: "use",
+    group: "Your drafts",
+    hint: "Copy the text and the references into your document",
+    title: "Use the finished text",
+    text: [
+      { steps: ["Open the version that you want to use.", "Select the text with the mouse, press **Ctrl+C**, and paste it into your document with **Ctrl+V**.", "Press **References** above the text. Select the list, and copy and paste it in the same way. The numbers fit those in the text.", "Go on writing in your document."] },
+      "Not possible yet: typing in a draft inside the app, and saving it as a Word or LaTeX file with references. Both are planned.",
+      "Before you submit your paper:",
+      ["Read the text as if someone else had written it. Is every sentence true, and is it what you want to say?", "Compare every citation with the cited work itself, not only with what other papers say about it.", "Add newer work that your papers don't know.", "Have the text checked with the plagiarism service of your university or journal.", "Follow the rules of the journal about the use of AI. Many want you to mention it."],
+    ],
+  },
+  {
+    id: "organise",
+    group: "More",
+    hint: "Sort, rename, archive and delete projects",
+    title: "Organise your projects",
+    text: [
+      "**All projects** shows your projects in a table. Click **Title**, **Papers** or **Last modified** to sort it.",
+      "The **⋯** button, or a click with the right mouse button, offers:",
+      ["**Rename**", "**Open the folder with the PDFs**", "**Archive**, for projects that you don't need every day", "**Move to trash**"],
+      "Tick several projects to move them together. You can move them back from the archive or the trash at any time.",
+      "**Delete forever**, in the trash, deletes your reviews, edits, choices and drafts in that project. Your PDFs stay.",
+    ],
+    go: ["#/", "Go to All projects"],
+  },
+  {
+    id: "settings",
+    group: "More",
+    hint: "What each setting does, and light or dark colours",
+    title: "Settings and look",
+    text: [
+      "You can use the app without changing any setting. On the **Settings** page:",
+      ["**Email for Crossref** is optional. Crossref, the service that supplies the reference details, answers faster if it has a contact address. The address goes only to Crossref.", "**Processor use** says how much of your processor the app may use. Lower it if the computer is slow while papers are being read.", "**Graphics cards:** untick a card that the app should not use.", "**Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher. All amounts in the app are in US dollars.", "**Highest cost of all changes of one draft:** the same for the changes that you ask for in the box below a draft. Deleted versions count too.", "**OpenRouter key:** needed only for online models.", "**Model on this computer:** download or delete it. Before the download, you can choose a folder on a drive with more space. Uninstalling the app does not delete a model in such a folder, so delete it here first."],
+      "Press **Save** after a change in the first part of the page.",
+      "The buttons with the sun, the screen and the moon, at the bottom of the left pane, switch between light, the same as the computer, and dark. The button at the top of the pane makes it narrow or wide.",
+      "With the keyboard:",
+      ["**F1** opens this guide.", "**Tab** goes to the next control and shows what it does.", "**Enter** or the space bar presses it.", "**Esc** closes a question or hides the explanation."],
+    ],
+    go: ["#/settings", "Go to Settings"],
+  },
+  {
+    id: "problems",
+    group: "More",
+    hint: "What to do when something goes wrong",
+    title: "Solve a problem",
+    text: [
+      "**Installation and start**",
+      ["**The installation was stopped or failed:** check your internet connection and that 17 GB of disk space are free. Then press **Try again** on the All projects page. It continues where it stopped.", "**Papers can't be read any more:** press **Repair** on the Settings page. Your projects stay as they are.", "**You closed the app by accident:** start it again. It opens where you were, also with changes that you had not saved yet."],
+      "**Papers**",
+      ["**The folder was not found:** move the folder with the PDFs back to its old place, or give it its old name.", "**A paper is missing:** is the PDF directly in the folder, not in a subfolder? Then press **Update**.", "**A paper is in “Failed”:** some papers have no introduction, or a damaged PDF. If you see the introduction in the PDF, press **Edit** and paste it in.", "**The text of a paper is wrong or incomplete:** press **Edit** and correct it.", "**Reference details could not be looked up:** check your internet connection, then press **Continue**.", "**Reading is very slow:** without a suitable graphics card, this is normal. Choose the reading mode **Faster**, or let the app work overnight.", "**The computer is slow meanwhile:** lower **Processor use** in the settings."],
+      "**Drafts**",
+      ["**The Write button is grey:** rest the mouse on it to see why. Often no paper is ready, the key is missing, or the cost is higher than your limit.", "**The key is refused:** copy it again without spaces, and check at OpenRouter that it still exists.", "**OpenRouter says that there is no credit:** buy some there, or raise the spending limit of the key.", "**The model on this computer does not start:** close other programs that use the graphics card, and wait until your papers are read. Then try again.", "**Too much text for a model:** leave out some papers, or choose another model.", "**A draft is too short:** ask for a longer one, or select a part and ask to say more about it. With few papers, there is not much to say.", "**A change was not accepted:** the reason is shown. Ask for less at a time, or in other words."],
+    ],
+    go: ["#/settings", "Go to Settings"],
+  },
+  {
+    id: "questions",
+    group: "More",
+    hint: "Short answers to what new users ask",
+    title: "Common questions",
+    text: [
+      ["**Can I hand in a draft as it is?** No. It is a starting point. You are responsible for every sentence, so check it and rewrite it in your own voice.", "**Is a draft free of plagiarism?** The app compares every sentence with your papers and has those that are too close written anew. It does not know other texts, so use a plagiarism service as well.", "**Can a draft cite a paper that is not in my folder?** Yes, if one of your papers cites it in its introduction. Other works are not possible.", "**Does the app read whole papers?** No, only the introduction and the reference list.", "**In which language?** The app was made for papers in English. Others have not been tested.", "**How much does a draft cost?** It depends on the model, the length and the number of papers. The app shows it before you pay. A model on this computer is free.", "**Can I add papers later?** Yes. Put them into the folder and press **Update**. Existing drafts don't change; write a new one to use the new papers.", "**Can I have several drafts to compare?** Yes. Choose the number on the page **New drafts**.", "**Can I work without the internet?** Yes, after the installation. Reading and a model on this computer work, but the reference details can't be looked up.", "**Can I use it on two computers?** Each computer has its own projects.", "**Does it run on a Mac or on Linux?** The app was tested only on Windows."],
+    ],
+  },
+  {
+    id: "privacy",
+    group: "More",
+    hint: "What stays on your computer and what is sent",
+    title: "Your data",
+    text: [
+      "Your projects and settings are kept on this computer. Your PDFs are never uploaded.",
+      "To look up the references, the app sends details from the papers' reference lists, such as titles and authors, to the free services Crossref, arXiv and OpenAlex. Your email address is sent only to Crossref, and only if you enter it in the settings.",
+      "With the model on this computer, nothing of your drafts is sent. With an online model, when you press **Write** or **Make a new version**, the introductions of the papers that are ready, their reference details, your request and the draft to change go to OpenRouter and to the company that runs the model. The app uses only companies that say they do not collect this data.",
+    ],
+  },
+];
