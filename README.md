@@ -14,9 +14,9 @@ In the second stage, the pipeline reads the harvested introductions and synthesi
 
 IntroSynth does the whole job in its own window, without commands: it reads the introductions of your papers, helps you to check their citations beside the PDF, and lets a model write cited drafts, online or free on your own computer.
 
-[![Watch the video: a tour of IntroSynth](docs/video.webp)](web/public/guide/tour.mp4)
+https://github.com/user-attachments/assets/ae6d4eed-38a6-4adb-a174-68dac52ebbf4
 
-**[Watch the video](web/public/guide/tour.mp4)** (4½ minutes, with voice; the papers in it are made-up samples). How to start and use the app: **[docs/APP.md](docs/APP.md)**. There is no finished setup file for download yet.
+A tour of the app in 4½ minutes, with voice. The papers in it are made-up samples. If the video does not play, [download it](web/public/guide/tour.mp4). How to start and use the app: **[docs/APP.md](docs/APP.md)**. There is no finished setup file for download yet.
 
 The rest of this page describes version 1, the command-line scripts in `src/`.
 

@@ -114,4 +114,5 @@ How to use it: [APP.md](APP.md)
 - [ ] Update the app from inside: show "A new version of IntroSynth is available" with a button that downloads the setup file to a temporary folder, checks that it is genuine and complete, installs it and opens the app again. Never during a run or with unsaved changes. Optional setting: update silently
 - [ ] Before each release, test new versions of PaddleOCR-VL and Docling: automatic tests, the 40 checked papers and the installed app. Take them only if the results are at least as good
 - [ ] Test accuracy on at least 100 papers (target: 98%)
+- [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](APP.md#make-the-video-again))
 - [ ] Release `v2.0.0`
