@@ -21,6 +21,12 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
   const list = useRef<HTMLDivElement>(null);
   const words = search.toLowerCase().split(/\s+/);
   const found = papers.filter(({ title, file }) => words.every((word) => `${title} ${file}`.toLowerCase().includes(word)));
+  const rows = drafts?.drafts ?? []; // the newest first
+  const newest = [...new Set(rows.map((one) => one.family))].map((name) => {
+    const versions = rows.filter((one) => one.family === name);
+    return versions.find((one) => one.state === "writing" || one.words > 0) ?? versions[0]; // a change that failed has no text
+  });
+  const family = drafts?.drafts.find((one) => one.id === draft)?.family;
   const category = papers.find((one) => one.id === paper)?.category;
 
   useLayoutEffect(() => {
@@ -48,20 +54,20 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
       </a>
       <input type="search" placeholder="Search titles" aria-label="Search titles" data-tip="Show only papers with these words in the title or file name" value={search} onChange={(event) => { setSearch(event.target.value); remember(`search:${id}`, event.target.value || undefined); }} />
       <div className="lists" ref={list}>
-        {drafts && drafts.drafts.length > 0 && (
+        {newest.length > 0 && (
           <section>
             <h2>
               <button className="plain" aria-expanded={!closed.includes("drafts")} onClick={() => toggle("drafts")} data-tip="Introductions that a model wrote from your papers. Click to fold or open the list.">
                 <Icon name={closed.includes("drafts") ? "right" : "down"} />
                 <Icon name="text" />
-                Drafts <span className="count">{drafts.drafts.length}</span>
+                Drafts <span className="count">{newest.length}</span>
               </button>
             </h2>
             {!closed.includes("drafts") &&
-              drafts.drafts.map(({ id: number, model_name, created, state, words }) => (
-                <a key={number} className="paper" href={`#/project/${id}/drafts/${number}`} aria-current={number === draft ? "page" : undefined} data-tip={`${model_name}\n${new Date(created * 1000).toLocaleString()}${state === "done" ? `, ${words.toLocaleString()} words` : ""}`}>
+              newest.map(({ id: number, family: name, version, model_name, created, state, words }) => (
+                <a key={number} className="paper" href={`#/project/${id}/drafts/${number}`} aria-current={name === family ? "page" : undefined} data-tip={`${model_name}\n${new Date(created * 1000).toLocaleString()}${state === "done" ? `, ${words.toLocaleString()} words` : ""}`}>
                   <span className="name">
-                    Draft {number}, {model_name.replace(/^.*?: /, "")}
+                    Draft {name}, {version > 1 ? `version ${version}` : model_name.replace(/^.*?: /, "")}
                     {state !== "done" && <span className="state">{state === "writing" ? (words ? `Writing… ${words.toLocaleString()} words` : "Reading…") : state === "stopped" ? "Stopped" : "Failed"}</span>}
                   </span>
                 </a>

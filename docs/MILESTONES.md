@@ -70,6 +70,7 @@ How it works: [REFERENCES.md](REFERENCES.md)
 - [x] Add a left pane with the projects, archive, trash and lists, a project table, and a light and dark look
 - [x] Make the project page an editor: papers and outline, PDF, introduction, with movable dividers
 - [x] Add a guide inside the app (Help button)
+- [x] Extend the guide for new users: a first project step by step, pictures, common questions, and a video with voice and captions that plays without the internet
 - [x] Explain every button, field and column with a tooltip, and every page and field with a short grey text
 
 How to use it: [APP.md](APP.md)
@@ -85,9 +86,9 @@ How to use it: [APP.md](APP.md)
 - [x] Remove invented citations and point out copied passages
 - [x] Try it with real models
 - [x] Show the cited paper's PDF beside the draft when a citation is clicked, to check each claim against its source
-- [ ] Keep the versions of each draft, to compare them and go back
+- [x] Keep the versions of each draft, to compare them and go back
 - [ ] Generate 3 to 5 drafts from the papers and the user's prompt, for at most $3 to $5 in total
-- [ ] Tune drafts with follow-up prompts in a box below the draft, with a separate spending limit
+- [x] Tune drafts with follow-up prompts in a box below the draft, with a separate spending limit (tested with the two models on this computer and with two online models)
 - [ ] Test the best models on the task itself: the same papers for each, scored on correct citations, coverage and writing. Show this score in the app
 - [ ] Match the author's writing style
 - [x] Check every citation against its source, correct what the source does not support, and show what is still in doubt (in a test with 152 citations marked by hand, 16 of 17 wrong ones found and 17 of 107 right ones doubted)

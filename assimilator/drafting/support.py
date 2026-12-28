@@ -138,11 +138,12 @@ def _groups(items, size):
     return [items[at:at + size] for at in range(0, len(items), size)]
 
 
-def make_supported(text, about, ask, batch, most=None, words=None):
+def make_supported(text, about, ask, batch, most=None, words=None, skip=frozenset()):
     """Give the text and notes about its sentences: {sentence: {code, message, works}}, with None as the key of a note on the whole text.
 
     ask: gets messages, the form of the answer and how many words it may have, and gives the answer or None.
     most, words: at most so many citations are judged at first, and so many words are corrected, because an online model costs money.
+    skip: sentences that were checked before.
     """
     spans = places(text)
     sentences = [text[start:end] for start, end in spans]
@@ -165,10 +166,12 @@ def make_supported(text, about, ask, batch, most=None, words=None):
     def weight(doubts):
         return sum(WEIGHT[verdict] for verdict, _ in doubts.values())
 
-    pairs = list(dict.fromkeys(pair for sentence in sentences for pair in pairs_of(sentence, about)))
+    pairs = list(dict.fromkeys(pair for sentence in sentences if sentence not in skip for pair in pairs_of(sentence, about)))
     verdicts = judge(pairs[:most])
     wrong = {}
     for number, sentence in enumerate(sentences):
+        if sentence in skip:
+            continue
         doubts, missing = doubts_of(sentence, verdicts)
         unsure |= missing
         if doubts:

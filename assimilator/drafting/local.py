@@ -125,14 +125,13 @@ def checker(settings):
     return next((PREFIX + model.id for model in sorted(MODELS, key=lambda model: model.size) if downloaded(model, settings) and room(found, model) >= CHECK_TOKENS), "")
 
 
-def body(messages, words, form=None, thinking=False):
-    """The request for a local model, which takes only plain text. form: the JSON that the answer must be. thinking: whether it may think before it."""
+def body(messages, words, form=None, thinking=None):
+    """The request for a local model, which takes only plain text. form: the JSON that the answer must be. thinking: whether it may think before it; usually only without a form."""
+    thinks = form is None if thinking is None else thinking
     plain = [{**message, "content": message["content"] if isinstance(message["content"], str) else "\n\n".join(part["text"] for part in message["content"])} for message in messages]
-    shape = {"response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": form}}} if form else {}
-    if form and not thinking:
-        return {"messages": plain, "stream": True, "max_tokens": ANSWER + int(words * TOKENS_PER_WORD * SPARE), "temperature": 0, "chat_template_kwargs": {"enable_thinking": False},
-                **shape}
-    return {**shape, "messages": plain, "stream": True, "max_tokens": THINKING + int(words * TOKENS_PER_WORD * SPARE)}
+    return {"messages": plain, "stream": True, "max_tokens": (THINKING if thinks else ANSWER) + int(words * TOKENS_PER_WORD * SPARE),
+            **({"response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": form}}} if form else {}),
+            **({} if thinks else {"chat_template_kwargs": {"enable_thinking": False}}), **({"temperature": 0} if form and not thinks else {})}
 
 
 class Downloads:

@@ -107,6 +107,10 @@ export interface Entry {
 
 export interface DraftRow {
   id: number;
+  family: number; // the ID of the first version
+  version: number;
+  parent: number | null; // the version that was changed
+  change: string; // what the user asked for; empty in a first version
   model_name: string;
   created: number;
   state: "writing" | "done" | "stopped" | "failed";
@@ -127,6 +131,8 @@ export interface DraftList {
 export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking"> {
   prompt: string;
   length: number;
+  part: string; // the selected text that was changed; empty: the whole draft
+  sentences: [number, number][]; // where they begin and end in the text
   text: string; // cites works by ID, such as [W12, W40]
   works: Record<string, Work>;
   problems: { code: string; message: string; text: string; source?: { paper: number; title: string; text: string }; works?: { work: number; verdict: "partly" | "no"; reason: string }[] }[];
@@ -146,6 +152,7 @@ export interface Job {
 
 export interface Preferences {
   draft_limit: number; // dollars
+  change_limit: number;
   contact_email: string;
   cpu_percent: number;
   gpus: string;

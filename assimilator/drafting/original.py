@@ -70,15 +70,17 @@ def _choose(wrong, sentences, material, words):
     return chosen
 
 
-def make_original(text, material, closeness, words, rewrite, notes=None):
+def make_original(text, material, closeness, words, rewrite, notes=None, skip=frozenset()):
     """Give the text and the problems that are left. rewrite: gets [(number, sentence, source)] and gives {number: new sentence}, or None to end.
 
-    notes: what is already known about sentences, {sentence: problem}. They stay with their sentences when these are rewritten."""
+    notes: what is already known about sentences, {sentence: problem}. They stay with their sentences when these are rewritten.
+    skip: sentences that were checked before."""
     spans = places(text)
     sentences = [text[start:end] for start, end in spans]
     noted = {number: (notes or {})[sentence] for number, sentence in enumerate(sentences) if sentence in (notes or {})}
-    found, full = examine(sentences, material, closeness)
-    wrong, changed = {number: problem for number, problem in enumerate(found) if problem}, set()
+    fresh = [number for number, sentence in enumerate(sentences) if sentence not in skip]
+    found, full = examine([sentences[number] for number in fresh], material, closeness) if fresh or not skip else ([], True)
+    wrong, changed = {number: problem for number, problem in zip(fresh, found) if problem}, set()
     for _ in range(ROUNDS):
         chosen = _choose(wrong, sentences, material, words)
         answers = rewrite(chosen) if chosen else None
@@ -106,7 +108,7 @@ def make_original(text, material, closeness, words, rewrite, notes=None):
 
     problems = [{**note, "text": plain(sentences[number]).strip()} for number, note in sorted(noted.items(), key=lambda item: item[1]["code"] != "support")]  # what the user must do comes first
     problems += [report(wrong[number]["code"], number, wrong[number]["source"]) for number in sorted(wrong)]
-    known = " ".join(" ".join(words_of(sentences[number])) for number in wrong)
+    known = " ".join(" ".join(words_of(sentences[number])) for number in {*wrong, *range(len(sentences))} - (set(fresh) - set(wrong)))
     problems += [{"code": "copied", "message": MESSAGES["copied"], "text": passage} for passage in copied(text, material.introductions) if " ".join(words_of(passage)) not in known]
     problems += [report("rewritten", number) for number in sorted(changed - set(wrong))]
     if not full and spans:

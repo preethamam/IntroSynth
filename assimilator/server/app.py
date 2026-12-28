@@ -64,6 +64,7 @@ class Choice(BaseModel):
 
 class Preferences(BaseModel):
     draft_limit: float = Field(5.0, ge=0.1, le=100)
+    change_limit: float = Field(2.0, ge=0.1, le=100)
     contact_email: str = Field("", max_length=200, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
     cpu_percent: int = Field(80, ge=10, le=100)
     gpus: str = Field("", pattern=r"^$|^none$|^\d+(,\d+)*$")
@@ -178,7 +179,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
         return {
             "gpus": all_gpus(), "usable_gpus": sorted(set(gpus)), "threads": settings.threads(), "docling": settings.has_docling(),
             "paddle": settings.has_paddle(bool(gpus)), "setup": setup.state(),
-            "preferences": {"draft_limit": settings.draft_limit, "contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus},
+            "preferences": {"draft_limit": settings.draft_limit, "change_limit": settings.change_limit, "contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus},
         }
 
     @app.post("/api/reader")

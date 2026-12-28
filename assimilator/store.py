@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS lookups (  -- answers of online services
     answer TEXT NOT NULL
 );
 """
-VERSION = 5
+VERSION = 6
 SAME_SENTENCE = 0.7  # a sentence that the user has corrected is still the same one
 
 
@@ -131,6 +131,13 @@ class Project:
             self._db.execute("ALTER TABLE citations ADD COLUMN chosen INTEGER NOT NULL DEFAULT 0")  # 1: linked by the user
         if version < 5:
             self._db.execute("ALTER TABLE citations ADD COLUMN note TEXT NOT NULL DEFAULT ''")  # why the app linked an unclear citation
+        if version < 6:  # follow-up changes: each one makes a new version of the draft
+            self._db.execute("ALTER TABLE drafts ADD COLUMN family INTEGER")  # the ID of the first version, or NULL if it is this one
+            self._db.execute("ALTER TABLE drafts ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
+            self._db.execute("ALTER TABLE drafts ADD COLUMN parent INTEGER")  # the version that was changed
+            self._db.execute("ALTER TABLE drafts ADD COLUMN change TEXT NOT NULL DEFAULT ''")  # what the user asked for
+            self._db.execute("ALTER TABLE drafts ADD COLUMN part TEXT NOT NULL DEFAULT ''")  # the selected sentences, or empty: the whole draft
+            self._db.execute("ALTER TABLE drafts ADD COLUMN planned REAL NOT NULL DEFAULT 0")  # the estimated cost, for a change whose cost is not known
         self._db.execute(f"PRAGMA user_version = {VERSION}")
 
     def save(self, result):
@@ -344,6 +351,24 @@ class Project:
         with self._lock, self._db:
             return [self._db.execute("INSERT INTO drafts (prompt, length, model, model_name, created) VALUES (?, ?, ?, ?, ?)", (*(values[name] for name in names), int(time.time()))).lastrowid for _ in range(count)]
 
+    def add_change(self, parent, planned, **values):
+        """Add an empty new version of a draft and give its ID. values: change, part, model and model_name."""
+        family = parent["family"]
+        with self._lock, self._db:
+            version = 1 + self._db.execute("SELECT MAX(version) FROM drafts WHERE COALESCE(family, id) = ?", (family,)).fetchone()[0]
+            row = {**values, "prompt": parent["prompt"], "length": parent["length"], "created": int(time.time()), "family": family, "version": version, "parent": parent["id"], "planned": planned}
+            return self._db.execute(f"INSERT INTO drafts ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values())).lastrowid
+
+    def spent_on_changes(self, family):
+        """Dollars for all changes of a draft, also for versions that were deleted since."""
+        with self._lock:
+            return self._spent(family)
+
+    def _spent(self, family):
+        kept = self._db.execute("SELECT COALESCE(SUM(COALESCE(cost, planned)), 0) FROM drafts WHERE family = ?", (family,)).fetchone()[0]
+        gone = self._db.execute("SELECT value FROM info WHERE key = ?", (f"changes:{family}",)).fetchone()
+        return kept + (float(gone[0]) if gone else 0.0)
+
     def save_draft(self, draft_id, **changes):
         for name in ("works", "problems"):
             if name in changes:
@@ -356,13 +381,17 @@ class Project:
         """All drafts, the newest first."""
         with self._lock:
             rows = map(dict, self._db.execute("SELECT * FROM drafts ORDER BY id DESC").fetchall())
-        return [{**row, "works": json.loads(row["works"]), "problems": json.loads(row["problems"])} for row in rows]
+        return [{**row, "family": row["family"] or row["id"], "works": json.loads(row["works"]), "problems": json.loads(row["problems"])} for row in rows]
 
     def draft(self, draft_id):
         return next((draft for draft in self.drafts() if draft["id"] == draft_id), None)
 
     def delete_draft(self, draft_id):
         with self._lock, self._db:
+            row = self._db.execute("SELECT family, COALESCE(cost, planned) AS cost FROM drafts WHERE id = ?", (draft_id,)).fetchone()
+            if row and row["family"]:  # what it has cost still counts towards the limit
+                gone = self._db.execute("SELECT value FROM info WHERE key = ?", (f"changes:{row['family']}",)).fetchone()
+                self._db.execute("INSERT OR REPLACE INTO info VALUES (?, ?)", (f"changes:{row['family']}", str(row["cost"] + (float(gone[0]) if gone else 0.0))))
             self._db.execute("DELETE FROM drafts WHERE id = ?", (draft_id,))
 
     def end_drafts(self):

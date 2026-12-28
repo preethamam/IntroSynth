@@ -103,7 +103,7 @@ def faults(done, new, needs_citations, alike):
     return 2 * len(repeated) + max(0, uncited - 1), repeated
 
 
-def _without(text, repeated):
+def without(text, repeated):
     spans = places(text)
     if len(spans) - len(repeated) >= 2:
         for number in reversed(repeated):
@@ -131,7 +131,7 @@ def write_parts(material, request, words, ask, alike, on_text):
                 best = bad, new, repeated
             if bad == 0:
                 break
-        done = f"{done}\n\n{_without(best[1], best[2])}".strip()
+        done = f"{done}\n\n{without(best[1], best[2])}".strip()
         on_text(done)
     if not done:
         raise Unusable

@@ -175,7 +175,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
           draft === undefined ? (
             <DraftPage project={project} list={list} refresh={refreshDrafts} />
           ) : row ? (
-            <DraftView key={draft} project={project} row={row} layout={layout} stopping={Boolean(list?.stopping)} refresh={refreshDrafts} />
+            <DraftView key={draft} project={project} row={row} versions={list!.drafts.filter((one) => one.family === row.family).sort((a, b) => a.version - b.version)} busy={list!.busy} layout={layout} stopping={Boolean(list?.stopping)} refresh={refreshDrafts} />
           ) : (
             <main className="page">{list && <p>This draft was deleted.</p>}</main>
           )

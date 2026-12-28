@@ -407,6 +407,7 @@ def test_a_project_of_version_2_gets_titles(tmp_path):
         for column in ("title", "review", "edited"):
             db.execute(f"ALTER TABLE papers DROP COLUMN {column}")
         db.execute("DROP TABLE info")
+        db.execute("DROP TABLE drafts")
         db.execute("DROP TABLE choices")
         db.execute("ALTER TABLE citations DROP COLUMN chosen")
         db.execute("ALTER TABLE citations DROP COLUMN note")

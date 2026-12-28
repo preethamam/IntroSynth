@@ -7,9 +7,12 @@ from pydantic import BaseModel, Field
 
 from ..drafting import local, openrouter
 from ..drafting.check import plain
+from ..drafting.compare import compare
 from ..drafting.estimate import rank
+from ..drafting.follow import Change, most_given, span_of
 from ..drafting.material import collect
 from ..drafting.openrouter import Models, OpenRouterError
+from ..drafting.original import places
 from ..drafting.runs import Busy, DraftRuns
 from ..settings import Settings
 
@@ -35,6 +38,18 @@ class ModelFolder(BaseModel):
 class NewDrafts(DraftOptions):
     model: str = Field(max_length=200)
     cost: float = Field(ge=0)  # what the page showed when the user pressed the button
+
+
+class ChangeOptions(BaseModel):
+    request: str = Field(max_length=5000)
+    first: int | None = Field(None, ge=0)  # the selected sentences; None: the whole draft
+    last: int | None = Field(None, ge=0)
+
+
+class NewChange(ChangeOptions):
+    request: str = Field(max_length=5000, pattern=r"\S")
+    model: str = Field(max_length=200)
+    cost: float = Field(ge=0)
 
 
 ROUNDING = 1.01
@@ -83,29 +98,36 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
         rows = rank(offer, material, options.prompt, options.drafts, options.words, limit)
         return {"models": rows, "papers": material.papers, "works": material.works, "to_review": found["counts"]["review"], "limit": limit}
 
+    def chosen(name, material, settings):
+        """The model that the user has chosen, and the key for it. Refuses what can't work."""
+        here = name.startswith(local.PREFIX)
+        key = "" if here else openrouter.saved_key()
+        if not here and not key:
+            raise HTTPException(409, "You need an OpenRouter key. Add it in the settings.")
+        if not material.papers:
+            raise HTTPException(409, "No paper is ready yet. Read and review your papers first.")
+        model = next((model for model in (local.offer(settings) if here else online(settings)) if model["id"] == name), None)
+        if model is None:
+            raise HTTPException(409, "This model is not offered any more. Choose another one.")
+        if here and not (settings.has_paddle(True) and local.downloaded(local.find(name), settings)):
+            raise HTTPException(409, "The model is not on this computer yet. Download it first.")
+        return model, key
+
+    def check_cost(row, options, limit, too_much):
+        if not row["fits"]:
+            raise HTTPException(409, "This is too much text for the graphics memory of this computer." if options.model.startswith(local.PREFIX) else "This is too much text for this model.")
+        if row["cost"] > options.cost * ROUNDING:
+            raise HTTPException(409, "The price or the papers have changed. Look at the new cost, then press the button again.")
+        if row["cost"] > limit:
+            raise HTTPException(409, too_much)
+
     @routes.post("/projects/{project_id}/drafts")
     def write_drafts(project_id: str, options: NewDrafts):
         """Costs money. Everything is checked again here, because the prices or the papers may have changed since the page was drawn."""
         project, settings = project_of(project_id), Settings.load()
-        here, limit = options.model.startswith(local.PREFIX), settings.draft_limit
-        key = "" if here else openrouter.saved_key()
-        if not here and not key:
-            raise HTTPException(409, "You need an OpenRouter key. Add it in the settings.")
-        material = usable(project, summary(project_id))
-        if not material.papers:
-            raise HTTPException(409, "No paper is ready yet. Read and review your papers first.")
-        model = next((model for model in (local.offer(settings) if here else online(settings)) if model["id"] == options.model), None)
-        if model is None:
-            raise HTTPException(409, "This model is not offered any more. Choose another one.")
-        if here and not (settings.has_paddle(True) and local.downloaded(local.find(options.model), settings)):
-            raise HTTPException(409, "The model is not on this computer yet. Download it first.")
-        row = rank([model], material, options.prompt, options.drafts, options.words, limit)[0]
-        if not row["fits"]:
-            raise HTTPException(409, "This is too much text for the graphics memory of this computer." if here else "This is too much text for this model.")
-        if row["cost"] > options.cost * ROUNDING:
-            raise HTTPException(409, "The price or the papers have changed. Look at the new cost, then press the button again.")
-        if row["cost"] > limit:
-            raise HTTPException(409, f"This would cost more than your limit of US$ {limit:.2f} per run.")
+        limit, material = settings.draft_limit, usable(project, summary(project_id))
+        model, key = chosen(options.model, material, settings)
+        check_cost(rank([model], material, options.prompt, options.drafts, options.words, limit)[0], options, limit, f"This would cost more than your limit of US$ {limit:.2f} per run.")
         try:
             return {"ids": runs.start(project_id, project, material, model, options.model_dump(include={"prompt", "drafts", "words"}), key, limit)}
         except Busy:
@@ -114,7 +136,7 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
     @routes.get("/projects/{project_id}/drafts")
     def list_drafts(project_id: str):
         state = runs.state() if runs.active(project_id) else {}
-        rows = [{**{name: draft[name] for name in ("id", "model_name", "created", "state", "error", "cost")}, "problems": len(draft["problems"]), "checking": draft["id"] in state.get("checking", ()),
+        rows = [{**{name: draft[name] for name in ("id", "family", "version", "parent", "change", "model_name", "created", "state", "error", "cost")}, "problems": len(draft["problems"]), "checking": draft["id"] in state.get("checking", ()),
                  "words": state.get("words", {}).get(draft["id"], 0) if draft["state"] == "writing" else count_words(draft["text"])} for draft in project_of(project_id).drafts()]
         return {"drafts": rows, "active": bool(state), "stopping": state.get("stopping", False), "busy": runs.active()}
 
@@ -126,13 +148,77 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
 
     @routes.get("/projects/{project_id}/drafts/{draft_id}")
     def one_draft(project_id: str, draft_id: int):
-        return draft_of(project_id, draft_id)
+        draft = draft_of(project_id, draft_id)
+        return {**draft, "sentences": [] if draft["state"] == "writing" else [[_in_browser(draft["text"], place) for place in span] for span in places(draft["text"])]}
+
+    @routes.get("/projects/{project_id}/drafts/{draft_id}/compare/{other_id}")
+    def compare_drafts(project_id: str, draft_id: int, other_id: int):
+        """What is different in this draft from another one."""
+        return compare(draft_of(project_id, other_id)["text"], draft_of(project_id, draft_id)["text"])
+
+    def change_of(project_id, draft_id, options):
+        """The draft, the change that the user wants, and what the changes of this draft may still cost."""
+        project, draft = project_of(project_id), draft_of(project_id, draft_id)
+        if draft["state"] == "writing" or not draft["text"].strip():
+            raise HTTPException(409, "This version has no finished text. Open another version.")
+        span = None
+        if options.first is not None and options.last is not None:
+            span = span_of(draft["text"], options.first, options.last)
+            if span is None:
+                raise HTTPException(409, "The selected text was not found. Select it again.")
+        earlier, versions, at = [], {one["id"]: one for one in project.drafts()}, draft
+        while at and at["change"]:
+            earlier.insert(0, at["change"])
+            at = versions.get(at["parent"])
+        change = Change(draft["text"], options.request, span, draft["prompt"], earlier, draft["problems"])
+        return project, draft, change, max(0.0, Settings.load().change_limit - project.spent_on_changes(draft["family"]))
+
+    def rank_change(models, material, change, limit):
+        """models: all online, or all on this computer, where a change needs only some of the papers."""
+        given = most_given(material) if models and models[0].get("local") else material
+        return rank(models, given, change.asked, 1, change.words, limit, change.text)
+
+    @routes.post("/projects/{project_id}/drafts/{draft_id}/estimate")
+    def estimate_change(project_id: str, draft_id: int, options: ChangeOptions):
+        """The models that can make this change, with its cost: those on this computer, the one that wrote the draft and the first choices."""
+        settings = Settings.load()
+        project, draft, change, left = change_of(project_id, draft_id, options)
+        material = usable(project, summary(project_id))
+        here = [model for model in local.offer(settings) if settings.has_paddle(True) and local.downloaded(local.find(model["id"]), settings)]
+        rows, note = rank_change(here, material, change, left), ""
+        if openrouter.saved_key():
+            try:
+                found = rank_change(online(settings), material, change, left)
+                rows += sorted((row for row in found if row["fits"] and (row["first"] or row["id"] == draft["model"])), key=lambda row: -row["quality"])
+            except HTTPException as error:
+                note = error.detail
+        rows.sort(key=lambda row: row["id"] != draft["model"])  # the same model first
+        return {"models": [{"id": row["id"], "name": row["name"], "cost": row["cost"], "fits": row["fits"], "local": row["id"].startswith(local.PREFIX)} for row in rows],
+                "papers": material.papers, "left": left, "limit": settings.change_limit, "note": note}
+
+    @routes.post("/projects/{project_id}/drafts/{draft_id}/change")
+    def change_draft(project_id: str, draft_id: int, options: NewChange):
+        """Makes a new version of the draft. Costs money with an online model, so everything is checked again here."""
+        settings = Settings.load()
+        project, draft, change, left = change_of(project_id, draft_id, options)
+        material = usable(project, summary(project_id))
+        model, key = chosen(options.model, material, settings)
+        row = rank_change([model], material, change, left)[0]
+        check_cost(row, options, left, f"This could cost more than what is left of your limit for the changes of one draft (US$ {left:.2f} of US$ {settings.change_limit:.2f}).")
+        try:
+            return {"id": runs.change(project_id, project, material, model, draft, change, row["cost"], key, left)}
+        except Busy:
+            raise HTTPException(409, "Other drafts are being written. Wait until they are finished, or stop them.") from None
 
     @routes.delete("/projects/{project_id}/drafts/{draft_id}")
-    def delete_draft(project_id: str, draft_id: int):
-        if draft_of(project_id, draft_id)["state"] == "writing":
+    def delete_draft(project_id: str, draft_id: int, versions: bool = False):
+        """versions: delete also all other versions of the draft."""
+        project, draft = project_of(project_id), draft_of(project_id, draft_id)
+        gone = [one for one in project.drafts() if one["family"] == draft["family"]] if versions else [draft]
+        if any(one["state"] == "writing" for one in gone):
             raise HTTPException(409, "This draft is being written. Stop it first.")
-        project_of(project_id).delete_draft(draft_id)
+        for one in gone:
+            project.delete_draft(one["id"])
         return {}
 
     @routes.post("/drafts/stop")
@@ -188,6 +274,11 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
         return project_of(project_id).evidence(work_id)
 
     return routes
+
+
+def _in_browser(text, place):
+    """The same place for JavaScript, which counts some rare letters as two."""
+    return len(text[:place].encode("utf-16-le")) // 2
 
 
 def usable(project, found):

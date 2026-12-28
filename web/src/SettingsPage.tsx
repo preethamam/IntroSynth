@@ -78,6 +78,14 @@ export function SettingsPage() {
           </span>
         </label>
         <p className="quiet" id="limit-hint">The app does not start a run whose estimated cost is higher. A run is all drafts that you start together. The amount is in US dollars, because OpenRouter charges in them.</p>
+        <label>
+          Highest cost of all changes of one draft
+          <span className="row money">
+            US$
+            <input type="number" min={0.1} max={100} step={0.1} value={Number.isNaN(form.change_limit) ? "" : form.change_limit} onChange={(event) => change({ change_limit: event.target.valueAsNumber })} required data-tip="The most that all follow-up changes of one draft may cost together" aria-describedby="change-limit-hint" />
+          </span>
+        </label>
+        <p className="quiet" id="change-limit-hint">For the changes that you ask for in the box below a draft. They do not count towards the limit above.</p>
         <div className="row">
           <button className="main" data-tip="Save the settings above">Save</button>
           {note && <span className={failed ? "error" : ""} role="status">{note}</span>}

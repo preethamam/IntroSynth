@@ -36,9 +36,10 @@ def price(model, sent):
     return prices["read"], prices["write"]
 
 
-def estimate(model, material, prompt, drafts, words):
-    """The cost of the whole run, and its parts. The tokens are those of one draft, because each draft reads everything again."""
-    reads = {"introductions": tokens(material.introductions), "works": tokens(material.list), "prompt": tokens(prompt) + INSTRUCTIONS, "close": ROUNDS * REWRITE_READS}
+def estimate(model, material, prompt, drafts, words, old=""):
+    """The cost of the whole run, and its parts. The tokens are those of one draft, because each draft reads everything again.
+    old: the draft that is changed, if it is not a new one."""
+    reads = {"introductions": tokens(material.introductions), "works": tokens(material.list), "prompt": tokens(prompt) + INSTRUCTIONS, "old": tokens(old), "close": ROUNDS * REWRITE_READS}
     writes = {"draft": math.ceil(words * TOKENS_PER_WORD), "thinking": THINKING if model["thinks"] else 0,
               "rewriting": ROUNDS * (math.ceil(rewrite_words(words) * TOKENS_PER_WORD) + (REWRITE_THINKING if model["thinks"] else 0))}
     read, write = price(model, sum(reads.values()))  # the rewriting reads less at a time, so this is on the high side
@@ -54,9 +55,9 @@ def estimate(model, material, prompt, drafts, words):
             "fits": fits}
 
 
-def rank(models, material, prompt, drafts, words, limit):
+def rank(models, material, prompt, drafts, words, limit, old=""):
     """The cost of the run with each model. best_value: no cheaper model is as good. first: what most users should choose from."""
-    rows = [{**{key: model[key] for key in ("id", "name", "quality", "frontier")}, **estimate(model, material, prompt, drafts, words)} for model in models]
+    rows = [{**{key: model[key] for key in ("id", "name", "quality", "frontier")}, **estimate(model, material, prompt, drafts, words, old)} for model in models]
     best = max((row["quality"] for row in rows), default=0)
     for row in rows:
         row["best_value"] = row["fits"] and not any(
