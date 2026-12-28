@@ -1,0 +1,23 @@
+{
+  "engine": {
+    "gpu": "paddlepaddle-gpu @ https://paddle-whl.cdn.bcebos.com/stable/cu129/paddlepaddle-gpu/paddlepaddle_gpu-3.4.0-cp312-cp312-win_amd64.whl",
+    "cpu": "paddlepaddle @ https://paddle-whl.cdn.bcebos.com/stable/cpu/paddlepaddle/paddlepaddle-3.4.0-cp312-cp312-win_amd64.whl"
+  },
+  "programs": {
+    "cuda-13.5": [
+      {"url": "https://github.com/ggml-org/llama.cpp/releases/download/b13702/llama-b13702-bin-win-cuda-13.5-x64.zip", "sha256": "42f9cef06ff7bbed5202e165ab20ed48f9fcd6317276e96997191848a1ddbbe5"},
+      {"url": "https://github.com/ggml-org/llama.cpp/releases/download/b13702/cudart-llama-bin-win-cuda-13.5-x64.zip", "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"}
+    ],
+    "cuda-12.4": [
+      {"url": "https://github.com/ggml-org/llama.cpp/releases/download/b13702/llama-b13702-bin-win-cuda-12.4-x64.zip", "sha256": "36f072d90004556afa0ef7382ed87697e48bbb8c9b26f18ad5a6ff6bedb2a2d0"},
+      {"url": "https://github.com/ggml-org/llama.cpp/releases/download/b13702/cudart-llama-bin-win-cuda-12.4-x64.zip", "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"}
+    ],
+    "cpu": [
+      {"url": "https://github.com/ggml-org/llama.cpp/releases/download/b13702/llama-b13702-bin-win-cpu-x64.zip", "sha256": "538614a5b60bf6d79094af45a715b248b44ea0cea9253f71d700e2d94bf820d3"}
+    ]
+  },
+  "models": {
+    "model.gguf": {"url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF.gguf", "sha256": "01583c92c074f87c87b6b79f40097848fdc79c752eb312dd77dfed4af61414ac"},
+    "mmproj.gguf": {"url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF-mmproj.gguf", "sha256": "7562bdda11508e21e988791409a01b2e65a7e7dd97d8ecd5baec475ec76ab567"}
+  }
+}

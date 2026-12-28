@@ -1,0 +1,163 @@
+# IntroSynth: cited introductions from your research papers
+
+IntroSynth is a desktop app. It runs on your own computer, in its own window. Your papers stay where they are.
+
+## Start it
+
+### With the installer (Windows)
+
+1. Run the setup file. It needs no administrator rights. Windows may warn about an unknown publisher, because the file is not signed: choose **More info**, then **Run anyway**.
+2. Start **IntroSynth** from the Start menu.
+3. Wait until the app is ready. On the first start it installs its two reading tools, PaddleOCR-VL and Docling, by itself. This takes about 15 minutes, or longer with a slow internet connection, and needs 17 GB of free disk space. You can already make a project meanwhile.
+
+If the installation is interrupted, it continues the next time you start the app. If papers can't be read later, press **Repair** on the Settings page.
+
+To close the app, close its window. If papers are being processed, it asks first; finished papers are kept. If you start the app twice, the open window comes to the front.
+
+The window uses the Microsoft Edge WebView2 Runtime, which is part of Windows 11. If a Windows 10 computer does not have it, the setup file installs it. If that fails, the app opens in your browser instead, with a **Quit** button in the left pane.
+
+Uninstalling removes the app and the reading tools. Your projects stay.
+
+There is no finished setup file for download yet. To build one, you need Python 3.11 or newer, [Node.js](https://nodejs.org) and [Inno Setup 6](https://jrsoftware.org/isdl.php):
+
+```
+python scripts/build_web.py
+python scripts/build_installer.py
+```
+
+### From the code
+
+You need Python 3.11 or newer and [Node.js](https://nodejs.org).
+
+```
+pip install -e .
+python scripts/build_web.py
+python -m introsynth app
+```
+
+Run the first two commands only once, or after an update of the code. `python -m introsynth app --browser` opens the app in the browser instead, which helps when you work on the pages. On Linux, the window needs GTK or Qt; see [pywebview](https://pywebview.flowrl.com/guide/installation.html).
+
+## Learn it
+
+**Help** in the app (the question mark at the bottom left, or the **F1** key) is a detailed guide for new users: what you need, a first project step by step, the colours and signs, how to describe your paper to a model, how to get an OpenRouter key, common questions and solutions to problems. It has pictures, a search box and a [video](../web/public/guide/tour.mp4) that shows the whole app in under five minutes, with captions. Everything works without the internet. This page is a shorter version.
+
+## Use it
+
+1. **Make a project.** Choose a folder of PDFs on one topic. Files in subfolders are not used.
+2. **Start.** The app reads the introductions, links the citations and looks up the reference details. You can review finished papers meanwhile. **Stop** keeps everything that is finished.
+3. **Review.** The PDF is in the middle and the introduction on the right.
+   - **Looks right** accepts the paper and opens the next one.
+   - The arrows above the text go to the previous and the next paper. They also show the papers that you have just settled, so you can correct a mistake. **Undo “Looks right”** takes your approval back.
+   - **Edit** lets you correct the text. **Undo my edits** goes back to the extracted text.
+   - **Leave out** keeps the paper out of the drafts.
+   - Click a citation to see the works that it cites. **Change** lets you pick others.
+   - If a citation is unclear, the app first looks for evidence itself: the links in the PDF, the names, and the abstracts online. What it settled is listed under **References cited**, with the reason.
+   - An amber citation could still not be linked with certainty. Click it, or **Show** above the text, tick the right references and press **Save choice**. If the list has no fitting reference, press **None of these**.
+   - **References cited** lists every reference of the introduction. Click a citation there to see it in the text.
+   - **Removed from the text** lists what the app took out, such as captions and page headers.
+4. **Update.** After adding papers to the folder, press **Update** to read only the new ones. Papers that you have reviewed or edited are never read again.
+
+When you start the app again, it opens where you left off: the same page, tab, search and place in the text. Changes to an introduction that you have not saved yet are kept too.
+
+## Find your way
+
+The pane on the left is always there. In an open project, it is a narrow strip:
+
+- **All projects**, **Archive** and **Trash** show your projects in a table. Click a column title to sort. Tick projects to move several at once. The **⋯** button, or the right mouse button, offers **Rename**, **Open the folder with the PDFs**, **Archive** and **Move to trash**.
+- **The project that was open last** has its lists of papers below its name.
+- **Work in progress** appears near the bottom, whichever page you are on.
+- **Settings**.
+- **Help** (the question mark, or the F1 key) opens a guide with a search box. Beside it, choose the look: light, the same as the computer, or dark.
+
+The button at the top makes the pane narrow.
+
+Rest the mouse on a button, a field, a citation or a column title to see what it does. With the keyboard, go there with the **Tab** key. **Esc** hides the tip.
+
+An open project looks like an editor:
+
+- **At the top:** the button that reads new papers, the project's name, and buttons to show only the PDF, both, or only the text.
+- **On the left:** all papers in their lists, and the outline of the open introduction. **Overview** shows the reading mode and a table of all papers.
+- **In the middle:** the PDF.
+- **On the right:** the introduction with its tools.
+
+Drag the lines between the parts to change their width.
+
+A project in the trash stays there until you choose **Delete forever**. This deletes your reviews, edits and choices, but never your PDF files.
+
+## Drafts
+
+You choose who writes the drafts:
+
+- **Online model:** a model on the internet, through [OpenRouter](https://openrouter.ai), which you pay directly. You need an OpenRouter key.
+- **Model on this computer:** free and without the internet. It needs Windows and NVIDIA graphics cards. You can keep the models on another drive. The app starts the model several times if there is room, so that several drafts are written at the same time. It was tested on four cards of 20 GB. There are two models, both under the Apache 2.0 licence:
+  - **Gemma 4 E4B:** a download of 5 GB and about 5 GB of graphics memory for 15 papers. It writes part by part, because small models repeat themselves in a long text. It can't read very many papers at once: 65 were too many.
+  - **Qwen3.8 27B:** a download of 17 GB and about 21 GB of graphics memory, on one card or several together.
+
+1. Press **New drafts**, above the list of papers, and describe your topic, your contributions and what to stress.
+2. Choose the number of drafts and their length, then who writes. For online models, the app ranks the models by quality and cost and shows what the run will cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter.
+3. Press **Write**. Nothing is sent or paid before that. For an online model, the app sends the introductions of the papers that are ready, their reference details and your request, never the PDFs.
+4. Read the drafts in the list **Drafts**. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.
+5. Click a citation to see what your papers say about that work, with the PDF beside the draft.
+
+**To check in this draft** lists invented works, citations in a form that the app can't check, citations that may not fit their sentence, sentences that are too close to a paper, and sentences that were corrected or rewritten.
+
+The app compares every sentence with the introductions of your papers: 8 or more equal words in a row, and sentences in which only some words were swapped or moved. The model writes such sentences anew, at most twice, and the app checks them again. The cost is part of the estimate. The app knows only your papers, so have the final text checked with the plagiarism service of your university or journal.
+
+The app also compares every citation with what the papers of the project say about the cited work: the introduction of the work itself, if it is one of your papers, and the sentences that cite it. If the evidence does not support the sentence, the model corrects the sentence or takes out the citation, and the app checks the new sentence again. A correction can't add works or numbers. What is still in doubt is listed with the reason. In a test with 152 citations marked by hand, Gemma 4 E4B found 16 of 17 wrong citations and doubted 17 of 107 right ones. So the check can miss a wrong citation: compare important sentences with their sources yourself.
+
+A model on this computer does this check for nothing, also for online drafts, if one is downloaded. Otherwise the online model does it, and the cost is part of the estimate.
+
+### Change a draft
+
+The box below a draft makes a new version of it:
+
+1. To change only a part, select it in the text. Otherwise the request is about the whole draft.
+2. Write what should be different, for example "Shorten the second paragraph".
+3. Choose the model. The app shows what the change will cost; a model on this computer is free.
+4. Press **Make a new version**.
+
+The model gives only the changed paragraphs or the text for the selected sentences, and the app puts them into the draft. So everything else stays word for word the same. The earlier version stays too: the list above the text opens every version with its request, and **Changes** shows what is different.
+
+The app checks the citations and the originality of every new sentence, and no request can turn this off. A passage that had citations must keep at least one. New sentences that still copy a paper after the rewriting are left out, also if you ask for a quotation. If sentences have lost their citation, they are listed.
+
+A model on this computer first plans which paragraphs to change, and reads at most six papers for each. In small tests with a draft of about 800 words, a change took between 10 seconds and 3 minutes. With online models, three changes of a draft of about 370 words took 21 to 23 seconds each and cost US$ 0.005 to 0.015, much less than the estimates of US$ 0.10 to 0.20.
+
+### Use the text
+
+Select the text of a draft, copy it and paste it into your document. **References** above the text shows the list of the cited works, with the same numbers; copy it in the same way. Typing in a draft inside the app and saving it as a Word or LaTeX file are not possible yet.
+
+## Lists of papers
+
+| List | Meaning |
+|---|---|
+| To review | The app has a doubt about the text or a citation, which is shown above the text and in the overview |
+| Ready | No doubts, or accepted by you |
+| Failed | No introduction was found. You can paste it in with **Edit** |
+| Left out | Not used for drafts |
+
+## Settings
+
+- **Email for Crossref** (optional): Crossref answers faster if it has a contact address. The address goes only to Crossref.
+- **Processor use:** 80% unless you change it.
+- **Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher.
+- **Highest cost of all changes of one draft:** the limit for the changes in the box below a draft, US$ 2 unless you change it. It is separate from the limit for a run, and deleted versions count too.
+- **Model on this computer:** download it, delete it, or choose a folder on another drive before the download.
+- **OpenRouter key:** needed only for online models. It is kept in the password store of your computer (on Windows: Credential Manager), not in a file.
+- **Graphics cards:** all cards with enough free memory are used unless you untick them.
+
+## Where things are kept
+
+Projects and settings are in `%APPDATA%\IntroSynth` on Windows, `~/Library/Application Support/IntroSynth` on macOS and `~/.config/IntroSynth` on Linux. Each project is one file, and the folder of PDFs is never changed. The reading tools and their models are in `%LOCALAPPDATA%\IntroSynth\reader` on Windows.
+
+Only your own computer can reach the app, and only through the address that it opens.
+
+## Make the video again
+
+The video and the pictures of the guide (`web/public/guide/`) are recorded from the real app by the scripts in `scripts/guide_video/`. After a change that they show, record them again:
+
+1. Make a folder for the work, and in it a Python environment with `playwright`, `kokoro-onnx`, `soundfile`, `imageio-ffmpeg` and `pillow`. Put the speech model [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) there as `kokoro.onnx` and `voices.bin`. You also need the model Gemma 4 E4B.
+2. Make the PDFs of the sample papers with `python sample_papers.py "D:\Papers\Bridge cracks"`.
+3. Change the words or the steps in `tour.py`, then run `python record.py voice <work folder>`.
+4. Start the app with `python demo_app.py <empty folder> <settings.json>`. It has its own projects and settings, and can't see your key. Leave its window open and don't touch it.
+5. Run `python record.py tour <work folder>`, then `python record.py edit <work folder> web/public/guide/tour.mp4`.
+6. Look at the video and the pictures. They must not show private names, folders or keys.

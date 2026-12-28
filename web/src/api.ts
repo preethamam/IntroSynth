@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useState } from "react";
+
+export type Category = "review" | "ready" | "failed" | "excluded";
+export const LISTS: Record<Category, string> = { review: "To review", ready: "Ready", failed: "Failed", excluded: "Left out" };
+export const LIST_HINTS: Record<Category, string> = {
+  review: "The app has a doubt about these papers. Compare them with their PDFs.",
+  ready: "The app has no doubts about these papers, or you accepted them. Drafts are written from them.",
+  failed: "No introduction was found in these papers. If the PDF has one, open the paper, press Edit and paste it in.",
+  excluded: "You left these papers out. They are not used for drafts.",
+};
+export type Place = "" | "archive" | "trash";
+export type Mode = "auto" | "best" | "faster";
+
+export interface Flag {
+  code: string;
+  message: string;
+}
+
+export interface PaperRow {
+  id: number;
+  file: string;
+  title: string;
+  category: Category;
+  review: "" | "accepted" | "excluded";
+  flags: Flag[];
+  words: number;
+  cited: number;
+  unclear: number;
+  chosen: number; // 1: the user has chosen references
+  edited: number;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  folder: string;
+  mode: Mode;
+  unfinished: boolean;
+  place: Place;
+  changed: number; // seconds since 1970
+  counts: Record<Category, number>;
+}
+
+export interface Project extends ProjectSummary {
+  papers: PaperRow[];
+  folder_found: boolean;
+  waiting: number;
+}
+
+export interface Citation {
+  marker: string;
+  problem: string;
+  id: number;
+  chosen: boolean; // linked by the user
+  note: string; // why the app linked a citation that was unclear at first
+  entries: number[]; // IDs of references
+  candidates: number[]; // references that may fit
+}
+
+export interface Sentence {
+  id: number;
+  paragraph: number;
+  text: string;
+  citations: Citation[];
+}
+
+export interface Work {
+  id: number;
+  source: string;
+  text: string;
+  record: {
+    title?: string;
+    authors?: [string, string][];
+    year?: number | null;
+    container?: string;
+    volume?: string;
+    issue?: string;
+    pages?: string;
+    doi?: string;
+    arxiv?: string;
+    check?: string;
+  };
+}
+
+export interface Paper {
+  id: number;
+  file: string;
+  title: string;
+  category: Category;
+  review: PaperRow["review"];
+  flags: Flag[];
+  removed: [string, string][];
+  edited: boolean;
+  text: string;
+  sentences: Sentence[];
+  works: Record<string, Work>;
+  references: Entry[]; // the paper's whole reference list
+}
+
+export interface Entry {
+  id: number;
+  label: string | null;
+  text: string;
+  work: number | null;
+  cited: boolean; // by the introduction
+}
+
+export interface DraftRow {
+  id: number;
+  family: number; // the ID of the first version
+  version: number;
+  parent: number | null; // the version that was changed
+  change: string; // what the user asked for; empty in a first version
+  model_name: string;
+  created: number;
+  state: "writing" | "done" | "stopped" | "failed";
+  error: string;
+  cost: number | null; // null: not known
+  problems: number;
+  words: number;
+  checking: boolean; // written, and now compared with the papers
+}
+
+export interface DraftList {
+  drafts: DraftRow[]; // the newest first
+  active: boolean; // drafts of this project are being written
+  stopping: boolean;
+  busy: boolean; // drafts of any project are being written
+}
+
+export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking"> {
+  prompt: string;
+  length: number;
+  part: string; // the selected text that was changed; empty: the whole draft
+  sentences: [number, number][]; // where they begin and end in the text
+  text: string; // cites works by ID, such as [W12, W40]
+  works: Record<string, Work>;
+  problems: { code: string; message: string; text: string; source?: { paper: number; title: string; text: string }; works?: { work: number; verdict: "partly" | "no"; reason: string }[] }[];
+}
+
+export interface Job {
+  project?: string;
+  active?: boolean;
+  step?: "reading" | "linking" | "lookup";
+  message?: string;
+  done?: number;
+  total?: number;
+  error?: string;
+  stopping?: boolean;
+  seconds?: number;
+}
+
+export interface Preferences {
+  draft_limit: number; // dollars
+  change_limit: number;
+  contact_email: string;
+  cpu_percent: number;
+  gpus: string;
+}
+
+export interface System {
+  gpus: { number: number; name: string }[];
+  usable_gpus: number[];
+  threads: number;
+  docling: boolean;
+  paddle: boolean;
+  setup: {
+    // the installation of the reading tools
+    active: boolean;
+    stopped: boolean;
+    error: string;
+    seconds: number;
+    gigabytes: number;
+    parts: { name: string; title: string; state: "working" | "ready" | "failed"; message: string; error: string }[];
+  };
+  preferences: Preferences;
+}
+
+/** Ask the Python side. An error carries a message that can be shown to the user. */
+export async function ask<T>(address: string, method = "GET", body?: unknown): Promise<T> {
+  let answer: Response;
+  try {
+    answer = await fetch(`/api/${address}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("The app is not running any more. Close it and start it again.");
+  }
+  const data = await answer.json().catch(() => null);
+  if (!answer.ok) {
+    throw new Error(typeof data?.detail === "string" ? data.detail : "Something in this form is not valid.");
+  }
+  return data;
+}
+
+/** Data from the Python side, with a function that fetches it again. */
+export function useData<T>(address: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const refresh = useCallback(async () => {
+    try {
+      setData(await ask<T>(address));
+      setError("");
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }, [address]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  return { data, setData, error, refresh };
+}

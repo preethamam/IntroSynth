@@ -1,0 +1,23 @@
+[project]
+name = "introsynth"
+version = "2.0.0.dev0"
+description = "Turns a folder of research papers into a cited draft introduction"
+requires-python = ">=3.11"
+dependencies = ["pypdfium2>=5", "psutil>=5.9", "rapidfuzz>=3", "fastapi>=0.115", "uvicorn>=0.32", "uv>=0.14", "pywebview>=6.2,<7", "keyring>=25"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["assimilator*", "introsynth*"]
+
+[tool.setuptools.package-data]
+"assimilator.server" = ["static/**"]
+"assimilator.readers" = ["*versions.txt", "downloads.json", "sample.pdf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

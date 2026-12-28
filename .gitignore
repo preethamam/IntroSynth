@@ -1,4 +1,20 @@
 __pycache__/
 
 .DS_Store
-Archive/
+archive/
+
+# Private local notes (paths, test data locations)
+docs/local/
+
+# Projects made by the app, which hold text from papers
+*.sqlite
+*.sqlite-journal
+*.log
+
+# Web pages, built with scripts/build_web.py
+assimilator/server/static/
+node_modules/
+
+# Python
+*.egg-info/
+.pytest_cache/
