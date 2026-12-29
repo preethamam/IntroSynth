@@ -1,4 +1,4 @@
-# Papers or Articles Introduction Assimilator and Synthesizer
+# IntroSynth: Papers and Articles Introduction Synthesizer
 
 > **Citation-grounded introduction synthesis using SBERT and OpenAI/Anthropic API**
 
@@ -240,7 +240,7 @@ Retries with exponential backoff are used for rate-limited responses (HTTP 429) 
 ## 3. Files in This Repository
 
 ```
-Papers Introduction Assimilator/
+IntroSynth/
 │
 ├── README.md                               ← This guide
 │
