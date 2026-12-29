@@ -183,7 +183,7 @@ def test_an_older_project_keeps_its_drafts(project, tmp_path):  # noqa: F811
     path = tmp_path / "old.sqlite"
     with Project(path) as old:
         draft_id = old.add_drafts(1, prompt="", length=1, model="m", model_name="M")[0]
-        for name in ("family", "version", "parent", "change", "part", "planned"):
+        for name in ("family", "version", "parent", "change", "part", "planned", "edited"):
             old._db.execute(f"ALTER TABLE drafts DROP COLUMN {name}")
         old._db.execute("PRAGMA user_version = 5")
     with Project(path) as old:

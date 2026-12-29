@@ -64,14 +64,18 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
               </button>
             </h2>
             {!closed.includes("drafts") &&
-              newest.map(({ id: number, family: name, version, model_name, created, state, words }) => (
-                <a key={number} className="paper" href={`#/project/${id}/drafts/${number}`} aria-current={name === family ? "page" : undefined} data-tip={`${model_name}\n${new Date(created * 1000).toLocaleString()}${state === "done" ? `, ${words.toLocaleString()} words` : ""}`}>
+              newest.map(({ id: number, family: name, version, model_name, created, state, words }) => {
+                const unsaved = rows.find((one) => one.family === name && recall(`edit:${id}/${one.id}`) !== undefined);
+                return (
+                <a key={number} className="paper" href={`#/project/${id}/drafts/${unsaved?.id ?? number}`} aria-current={name === family ? "page" : undefined} data-tip={`${model_name}\n${new Date(created * 1000).toLocaleString()}${state === "done" ? `, ${words.toLocaleString()} words` : ""}${unsaved ? `\nVersion ${unsaved.version} has changes that are not saved yet.` : ""}`}>
                   <span className="name">
                     Draft {name}, {version > 1 ? `version ${version}` : model_name.replace(/^.*?: /, "")}
                     {state !== "done" && <span className="state">{state === "writing" ? (words ? `Writing… ${words.toLocaleString()} words` : "Reading…") : state === "stopped" ? "Stopped" : "Failed"}</span>}
                   </span>
+                  {unsaved && <span className="unsaved" aria-label="Changes not saved yet">●</span>}
                 </a>
-              ))}
+                );
+              })}
           </section>
         )}
         {(Object.keys(LISTS) as Category[]).map((name) => {

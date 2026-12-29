@@ -1,4 +1,5 @@
 """Writes the drafts of a run at the same time, in the background."""
+import sqlite3
 import threading
 import time
 import traceback
@@ -9,6 +10,7 @@ from ..settings import Settings
 from . import local, openrouter
 from .check import cited, clean, plain
 from .closeness import Closeness
+from .edit import problems_of
 from .estimate import CHECK_BATCH, INSTRUCTIONS, REWRITE_READS, REWRITE_THINKING, ROUNDS, checks, estimate, rewrite_words
 from .follow import PLAN, Unusable as UnusableChange, change_in_parts, most_given, problems_after, sentences_of, without_copied
 from .original import make_original
@@ -86,6 +88,7 @@ class DraftRuns:
         self._write, self._closeness, self._local_writer = write, closeness, local_writer
         self._lock, self._stop = threading.Lock(), threading.Event()
         self._thread, self._state = None, {}
+        self._edits, self._edit_thread = {}, None  # the drafts whose edited sentences are being compared with the papers
 
     def state(self):
         with self._lock:
@@ -116,6 +119,35 @@ class DraftRuns:
             self._thread.start()
         return ids
 
+    def edited(self, project_id, project, draft_id, change, known, material):
+        """Compare the sentences that the user has written with the papers, in the background. change: with the text and the problems before."""
+        name, mark, text = (project_id, draft_id), object(), project.draft(draft_id)["text"]
+        with self._lock:
+            self._edits[name] = mark  # an earlier check of this draft is out of date now
+
+        def check():
+            closeness = self._closeness([source.text for source in material.sentences])
+            try:
+                problems = problems_of(change, text, known, material, closeness)
+                with self._lock:
+                    if self._edits.get(name) is mark:
+                        project.save_draft(draft_id, problems=problems)
+            except sqlite3.Error:  # the project was deleted meanwhile
+                pass
+            finally:
+                closeness.close()
+                with self._lock:
+                    if self._edits.get(name) is mark:
+                        del self._edits[name]
+
+        self._edit_thread = threading.Thread(target=check, daemon=True)
+        self._edit_thread.start()
+
+    def comparing(self, project_id):
+        """The IDs of the drafts whose edited sentences are being compared."""
+        with self._lock:
+            return {draft for project, draft in self._edits if project == project_id}
+
     def stop(self):
         with self._lock:
             if self._state.get("active"):
@@ -123,8 +155,9 @@ class DraftRuns:
                 self._state["stopping"] = True
 
     def wait(self, seconds=None):
-        if self._thread:
-            self._thread.join(seconds)
+        for thread in (self._thread, self._edit_thread):
+            if thread:
+                thread.join(seconds)
 
     def _run(self, project, material, model, options, key, limit, ids):
         try:

@@ -229,18 +229,6 @@ def _card(size, title, text):
     return image
 
 
-def _with_button(image):
-    """The picture in the README, which leads to the video."""
-    from PIL import Image, ImageDraw
-
-    x, y = image.width // 2, image.height // 2
-    over = Image.new("RGBA", image.size, (0, 0, 0, 60))
-    draw = ImageDraw.Draw(over)
-    draw.ellipse((x - 110, y - 110, x + 110, y + 110), fill=(31, 95, 139, 240), outline="white", width=8)
-    draw.polygon([(x - 34, y - 58), (x - 34, y + 58), (x + 66, y)], fill="white")
-    return Image.alpha_composite(image.convert("RGBA"), over).convert("RGB")
-
-
 def _captions(lines, lengths):
     """[(start, end, text)], a sentence or a part of one at a time."""
     found = []
@@ -328,7 +316,6 @@ def edit(target):
         maker.stdin.write(raw)
     maker.stdin.close()
     first.save(target.with_suffix(".webp"), quality=80)
-    _with_button(frame(max(0, bisect_right(times, next(at for at, name, _ in told["pictures"] if name == "draft")) - 1))).save(Path(__file__).parents[2] / "docs" / "video.webp", quality=80, method=6)
     for at, name, box in told["pictures"]:
         Image.open(WORK / "frames" / told["frames"][max(0, bisect_right(times, at) - 1)][1]).crop(box).save(target.with_name(f"{name}.webp"), quality=82, method=6)
     if maker.wait():

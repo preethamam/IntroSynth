@@ -180,6 +180,12 @@ details { margin-top: 1rem; font-size: 0.9rem; overflow-wrap: anywhere; }
 button.link { padding: 0; border: 0; background: none; color: var(--main); text-decoration: underline; font-size: inherit; }
 .details li + li { margin-top: 0.4rem; }
 .nowrap { white-space: nowrap; }
+.works { list-style: none; padding: 0; }
+.works li { display: flex; align-items: baseline; gap: 0.75rem; }
+.works button { flex: none; padding: 0.15rem 0.6rem; }
+dialog.export { width: min(36rem, 92vw); }
+.export h2 { margin-top: 0; }
+.export li { margin: 0.4rem 0; }
 
 .draft textarea { width: 100%; min-height: 0; margin: 0; resize: vertical; font-weight: 400; }
 .draft label { display: grid; gap: 0.3rem; font-weight: 500; }

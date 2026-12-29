@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS lookups (  -- answers of online services
     answer TEXT NOT NULL
 );
 """
-VERSION = 6
+VERSION = 7
 SAME_SENTENCE = 0.7  # a sentence that the user has corrected is still the same one
 
 
@@ -138,6 +138,8 @@ class Project:
             self._db.execute("ALTER TABLE drafts ADD COLUMN change TEXT NOT NULL DEFAULT ''")  # what the user asked for
             self._db.execute("ALTER TABLE drafts ADD COLUMN part TEXT NOT NULL DEFAULT ''")  # the selected sentences, or empty: the whole draft
             self._db.execute("ALTER TABLE drafts ADD COLUMN planned REAL NOT NULL DEFAULT 0")  # the estimated cost, for a change whose cost is not known
+        if version < 7:
+            self._db.execute("ALTER TABLE drafts ADD COLUMN edited INTEGER NOT NULL DEFAULT 0")  # when the user edited this version by hand, or 0
         self._db.execute(f"PRAGMA user_version = {VERSION}")
 
     def save(self, result):
@@ -352,7 +354,7 @@ class Project:
             return [self._db.execute("INSERT INTO drafts (prompt, length, model, model_name, created) VALUES (?, ?, ?, ?, ?)", (*(values[name] for name in names), int(time.time()))).lastrowid for _ in range(count)]
 
     def add_change(self, parent, planned, **values):
-        """Add an empty new version of a draft and give its ID. values: change, part, model and model_name."""
+        """Add an empty new version of a draft and give its ID. values: change, part, model and model_name; for an edit by hand, change is empty."""
         family = parent["family"]
         with self._lock, self._db:
             version = 1 + self._db.execute("SELECT MAX(version) FROM drafts WHERE COALESCE(family, id) = ?", (family,)).fetchone()[0]
@@ -373,7 +375,7 @@ class Project:
         for name in ("works", "problems"):
             if name in changes:
                 changes[name] = json.dumps(changes[name], ensure_ascii=False)
-        assert set(changes) <= {"text", "state", "error", "cost", "works", "problems"}
+        assert set(changes) <= {"text", "state", "error", "cost", "works", "problems", "edited"}
         with self._lock, self._db:
             self._db.execute(f"UPDATE drafts SET {', '.join(f'{name} = ?' for name in changes)} WHERE id = ?", (*changes.values(), draft_id))
 

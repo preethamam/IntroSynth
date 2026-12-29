@@ -119,6 +119,7 @@ export interface DraftRow {
   problems: number;
   words: number;
   checking: boolean; // written, and now compared with the papers
+  edited: number; // when the user edited this version by hand, in seconds since 1970; 0: a model wrote it
 }
 
 export interface DraftList {
@@ -128,10 +129,17 @@ export interface DraftList {
   busy: boolean; // drafts of any project are being written
 }
 
+/** The text of a draft for editing, with the numbers of the works, such as [3] */
+export interface Box {
+  text: string;
+  works: number[]; // in the order of their numbers
+}
+
 export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking"> {
   prompt: string;
   length: number;
   part: string; // the selected text that was changed; empty: the whole draft
+  box: Box;
   sentences: [number, number][]; // where they begin and end in the text
   text: string; // cites works by ID, such as [W12, W40]
   works: Record<string, Work>;

@@ -114,7 +114,7 @@ These rules apply to every draft and every version of it, whether an online mode
 ### Projects and export
 
 - Save projects and reopen them later.
-- Export to LaTeX (`.tex` with `.bib`) and Word (`.docx`) with a complete bibliography.
+- Export to LaTeX (`.tex` with `.bib`) and Word (`.docx`) with a complete bibliography, both in the IEEE style.
 
 ### Other
 
@@ -155,7 +155,6 @@ Check first: in v1's results, 12 introductions are under 1,500 characters and 14
 
 - Which GUI framework should the app use?
 - Which online VLM should be offered? PaddleOCR-VL is the local one.
-- Which citation style should the Word export use in v2.0?
 - How will users without Python install and start the app?
 - Can the 5 to 10 minute target be met on a computer without a GPU, especially for scanned papers?
 - What licence should this project have? v1 uses PyMuPDF, which is AGPL or commercial.

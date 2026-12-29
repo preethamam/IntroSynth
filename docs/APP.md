@@ -57,7 +57,7 @@ Run the first two commands only once, or after an update of the code. `python -m
    - **Removed from the text** lists what the app took out, such as captions and page headers.
 4. **Update.** After adding papers to the folder, press **Update** to read only the new ones. Papers that you have reviewed or edited are never read again.
 
-When you start the app again, it opens where you left off: the same page, tab, search and place in the text. Changes to an introduction that you have not saved yet are kept too.
+When you start the app again, it opens where you left off: the same page, tab, search and place in the text. Changes to an introduction or a draft that you have not saved yet are kept too.
 
 ## Find your way
 
@@ -122,9 +122,26 @@ The app checks the citations and the originality of every new sentence, and no r
 
 A model on this computer first plans which paragraphs to change, and reads at most six papers for each. In small tests with a draft of about 800 words, a change took between 10 seconds and 3 minutes. With online models, three changes of a draft of about 370 words took 21 to 23 seconds each and cost US$ 0.005 to 0.015, much less than the estimates of US$ 0.10 to 0.20.
 
+### Edit a draft yourself
+
+**Edit**, above the text, lets you type in a draft. **Save changes** makes a new version; the one by the model stays. When you edit your own version again, it is saved in place, unless another version was made from it.
+
+While you edit, citations have the numbers that the draft shows, such as [3]. You can move, delete and repeat them. **Add a citation** lists your papers and the works that they cite, and puts the chosen one at the cursor. A number that belongs to no work is refused, so that no citation can lead to a wrong work. Numbers in brackets that are not citations need a `\` in front.
+
+After you save, the app compares your new sentences with the introductions of your papers and lists those that are too close to one. In a test with 26 papers this took 24 seconds, in the background. The app never changes your words, and it does not judge whether a citation that you add fits. A later change by a model starts from your text.
+
 ### Use the text
 
-Select the text of a draft, copy it and paste it into your document. **References** above the text shows the list of the cited works, with the same numbers; copy it in the same way. Typing in a draft inside the app and saving it as a Word or LaTeX file are not possible yet.
+**Export**, above the text, saves the open version in a folder of your choice. The app asks before it replaces a file.
+
+- **Word:** a `.docx` file with the text, the citations and the references in the IEEE style. The references are a numbered list, and the citations are Word's own cross-references to it. After you add or move a reference, press Ctrl+A and F9, and Word counts them again. Simple formulas become Word formulas. Others stay as LaTeX, and the app says how many.
+- **LaTeX:** a `.tex` file and a `.bib` file, for BibTeX with the style IEEEtran.
+
+The references have only what the online databases know. A work that was not found there is given as one of your papers prints it, and the app names its number after the export, so that you can complete it. Nothing is made up.
+
+The export was tested with all 2,078 works of a real project: Microsoft Word opened the file and updated every number, and the LaTeX file became a PDF with Tectonic. It has not been tested with pdfLaTeX yet.
+
+You can also copy the text and paste it into your document. **References** above the text shows the list of the cited works, with the same numbers.
 
 ## Lists of papers
 

@@ -27,7 +27,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
   const [paper, draft] = tab === "drafts" ? [undefined, item] : [item, undefined];
   const { data: project, error, refresh } = useData<Project>(`projects/${id}`);
   const { data: list, refresh: refreshDrafts } = useData<DraftList>(`projects/${id}/drafts`);
-  const writing = list?.busy;
+  const writing = list?.busy || list?.drafts.some((one) => one.checking);
   useEffect(() => {
     if (!writing) return;
     const timer = setInterval(refreshDrafts, 1500);

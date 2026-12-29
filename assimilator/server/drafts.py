@@ -1,12 +1,14 @@
 """The part of the server for drafts."""
 from pathlib import Path
+from time import time
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from ..drafting import local, openrouter
-from ..drafting.check import plain
+from .. import export
+from ..drafting import edit, local, openrouter
+from ..drafting.check import cited, plain
 from ..drafting.compare import compare
 from ..drafting.estimate import rank
 from ..drafting.follow import Change, most_given, span_of
@@ -15,6 +17,7 @@ from ..drafting.openrouter import Models, OpenRouterError
 from ..drafting.original import places
 from ..drafting.runs import Busy, DraftRuns
 from ..settings import Settings
+from . import dialog
 
 
 class Key(BaseModel):
@@ -52,6 +55,18 @@ class NewChange(ChangeOptions):
     cost: float = Field(ge=0)
 
 
+class Edited(BaseModel):
+    text: str = Field(max_length=500_000)  # with the numbers of the works in place of their IDs
+    works: list[int] = Field(max_length=10_000)  # the works in the order of their numbers
+
+
+class Export(BaseModel):
+    kind: Literal["word", "latex"]
+    folder: str = Field(max_length=1000)
+    name: str = Field(max_length=200)
+    replace: bool = False  # the user has agreed that files with these names are replaced
+
+
 ROUNDING = 1.01
 
 
@@ -61,7 +76,7 @@ def key_state():
 
 
 def draft_routes(project_of, summary, runs, downloads, models=None):
-    routes, models = APIRouter(prefix="/api"), models or Models()
+    routes, models, exported = APIRouter(prefix="/api"), models or Models(), []
 
     def or_message(work, *args):
         try:
@@ -135,8 +150,8 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
 
     @routes.get("/projects/{project_id}/drafts")
     def list_drafts(project_id: str):
-        state = runs.state() if runs.active(project_id) else {}
-        rows = [{**{name: draft[name] for name in ("id", "family", "version", "parent", "change", "model_name", "created", "state", "error", "cost")}, "problems": len(draft["problems"]), "checking": draft["id"] in state.get("checking", ()),
+        state, comparing = runs.state() if runs.active(project_id) else {}, runs.comparing(project_id)
+        rows = [{**{name: draft[name] for name in ("id", "family", "version", "parent", "change", "model_name", "created", "state", "error", "cost", "edited")}, "problems": len(draft["problems"]), "checking": draft["id"] in state.get("checking", ()) or draft["id"] in comparing,
                  "words": state.get("words", {}).get(draft["id"], 0) if draft["state"] == "writing" else count_words(draft["text"])} for draft in project_of(project_id).drafts()]
         return {"drafts": rows, "active": bool(state), "stopping": state.get("stopping", False), "busy": runs.active()}
 
@@ -149,7 +164,8 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
     @routes.get("/projects/{project_id}/drafts/{draft_id}")
     def one_draft(project_id: str, draft_id: int):
         draft = draft_of(project_id, draft_id)
-        return {**draft, "sentences": [] if draft["state"] == "writing" else [[_in_browser(draft["text"], place) for place in span] for span in places(draft["text"])]}
+        text, works = edit.to_box(draft["text"])
+        return {**draft, "box": {"text": text, "works": works}, "sentences": [] if draft["state"] == "writing" else [[_in_browser(draft["text"], place) for place in span] for span in places(draft["text"])]}
 
     @routes.get("/projects/{project_id}/drafts/{draft_id}/compare/{other_id}")
     def compare_drafts(project_id: str, draft_id: int, other_id: int):
@@ -158,17 +174,16 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
 
     def change_of(project_id, draft_id, options):
         """The draft, the change that the user wants, and what the changes of this draft may still cost."""
-        project, draft = project_of(project_id), draft_of(project_id, draft_id)
-        if draft["state"] == "writing" or not draft["text"].strip():
-            raise HTTPException(409, "This version has no finished text. Open another version.")
+        project, draft = project_of(project_id), finished(draft_of(project_id, draft_id))
         span = None
         if options.first is not None and options.last is not None:
             span = span_of(draft["text"], options.first, options.last)
             if span is None:
                 raise HTTPException(409, "The selected text was not found. Select it again.")
         earlier, versions, at = [], {one["id"]: one for one in project.drafts()}, draft
-        while at and at["change"]:
-            earlier.insert(0, at["change"])
+        while at:
+            if at["change"]:  # empty in the first version, and in one that the user edited by hand
+                earlier.insert(0, at["change"])
             at = versions.get(at["parent"])
         change = Change(draft["text"], options.request, span, draft["prompt"], earlier, draft["problems"])
         return project, draft, change, max(0.0, Settings.load().change_limit - project.spent_on_changes(draft["family"]))
@@ -209,6 +224,70 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
             return {"id": runs.change(project_id, project, material, model, draft, change, row["cost"], key, left)}
         except Busy:
             raise HTTPException(409, "Other drafts are being written. Wait until they are finished, or stop them.") from None
+
+    def finished(draft):
+        if draft["state"] == "writing" or not draft["text"].strip():
+            raise HTTPException(409, "This version has no finished text. Open another version.")
+        return draft
+
+    @routes.put("/projects/{project_id}/drafts/{draft_id}/text")
+    def edit_draft(project_id: str, draft_id: int, new: Edited):
+        """Saves the text as the user has edited it: as a new version, or in the open one if the user made it too and nothing was made from it."""
+        project, draft = project_of(project_id), finished(draft_of(project_id, draft_id))
+        material, versions = usable(project, summary(project_id)), project.drafts()
+        known = set(material.about) | set(cited(draft["text"]))
+        try:
+            text = edit.from_box(new.text, new.works, known)
+        except edit.Unusable as error:
+            raise HTTPException(400, str(error)) from None
+        if text == draft["text"]:
+            return {"id": draft_id}
+        here = draft["edited"] and not any(one["parent"] == draft_id for one in versions)
+        before = next((one for one in versions if here and one["id"] == draft["parent"]), draft)  # so that all sentences by the user are compared again
+        change = Change(before["text"], "", problems=before["problems"])
+        works = {**project.some_works(cited(text)), **{int(work): shown for work, shown in draft["works"].items() if int(work) in cited(text)}}
+        problems = edit.problems_of(change, text, known, material, edit.OnlyEqualWords())
+        if not here:
+            draft_id = project.add_change(draft, 0.0, change="", part="", model=draft["model"], model_name=draft["model_name"])
+        project.save_draft(draft_id, text=text, works=works, problems=[*problems, edit.UNFINISHED], state="done", cost=0.0, edited=int(time()))
+        runs.edited(project_id, project, draft_id, change, known, material)
+        project.touch()
+        return {"id": draft_id}
+
+    @routes.get("/projects/{project_id}/citable")
+    def citable(project_id: str):
+        """The works that a draft can cite: the papers that are ready, and what their introductions cite."""
+        project = project_of(project_id)
+        return list(project.some_works(list(usable(project, summary(project_id)).about)).values())
+
+    @routes.post("/projects/{project_id}/drafts/{draft_id}/export")
+    def export_draft(project_id: str, draft_id: int, options: Export):
+        """Saves the draft as a Word or LaTeX file. If there are files with these names, it saves nothing and gives the names."""
+        draft, folder = finished(draft_of(project_id, draft_id)), Path(options.folder.strip())
+        if not folder.is_absolute() or not folder.is_dir():
+            raise HTTPException(400, "This folder was not found. Choose another one.")
+        names = export.files_of(options.name, options.kind)
+        there = [name for name in names if (folder / name).exists()]
+        if there and not options.replace:
+            return {"there": there, "files": [], "notes": []}
+        files, notes = export.make(draft, options.kind, options.name)
+        try:
+            export.save(files, folder)
+        except export.ExportError as error:
+            raise HTTPException(409, str(error)) from None
+        exported[:] = [folder / names[0]]
+        return {"there": [], "files": names, "notes": notes}
+
+    @routes.post("/exported/{what}")
+    def open_exported(what: Literal["file", "folder"]):
+        """Opens the file that was saved last, or its folder."""
+        if not exported or not exported[0].is_file():
+            raise HTTPException(404, "The file is not there any more. Export the draft again.")
+        try:
+            dialog.open_folder(exported[0] if what == "file" else exported[0].parent)
+        except OSError:
+            raise HTTPException(409, "This computer has no program to open the file. Open the folder instead.") from None
+        return {}
 
     @routes.delete("/projects/{project_id}/drafts/{draft_id}")
     def delete_draft(project_id: str, draft_id: int, versions: bool = False):

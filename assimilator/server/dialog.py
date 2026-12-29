@@ -12,7 +12,7 @@ PLACES = ("Desktop", "Documents", "Downloads")
 
 
 def open_folder(folder):
-    """Show the folder in the file manager."""
+    """Show the folder in the file manager, or open a file with its program."""
     if sys.platform == "win32":
         os.startfile(folder)
     else:

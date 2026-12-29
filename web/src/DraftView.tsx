@@ -1,8 +1,11 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { FollowUp, type Picked } from "./FollowUp";
-import { ask, type Draft, type DraftRow, type Project, useData, type Work } from "./api";
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AddCitation } from "./AddCitation";
+import { ask, type Box, type Draft, type DraftRow, type Project, useData, type Work } from "./api";
 import { Divider } from "./Divider";
+import { ExportDialog } from "./ExportDialog";
+import { FollowUp, type Picked } from "./FollowUp";
 import { Formulas, inShort, Reference } from "./IntroText";
+import { type Place, placeInBox, placeInText, showInBox, showInText } from "./place";
 import { sure } from "./sure";
 import { money, recall, remember, useKeptScroll } from "./view";
 import type { Layout } from "./Workspace";
@@ -43,8 +46,24 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   const [pdf, setPdf] = useState<number | null>(null);
   const [split, setSplit] = useState(recall<number>("split") ?? 50);
   const [note, setNote] = useState("");
+  const kept = `edit:${project.id}/${row.id}`;
+  const [editing, setEditing] = useState(recall<Box>(kept) ?? null); // with changes that were not saved yet
+  const [adding, setAdding] = useState<string | null>(null); // the text at the cursor, for a new citation
+  const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const place = useRef<Place | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  useKeptScroll(`scroll:${project.id}/drafts/${row.id}/${view}`, draft !== null, box);
+  useKeptScroll(`scroll:${project.id}/drafts/${row.id}/${view}`, draft !== null && !editing, box);
+  useLayoutEffect(() => {
+    if (editing && area.current) {
+      if (place.current) showInBox(area.current, place.current);
+      else area.current.focus({ preventScroll: true });
+    } else if (article.current && place.current) {
+      showInText(article.current, place.current);
+    }
+    place.current = null;
+  }, [editing !== null, draft !== null]);
 
   // Selected text is what a follow-up request is about
   useEffect(() => {
@@ -61,10 +80,11 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   }, [draft]);
 
   // The text grows while it is being written
-  useEffect(() => void refreshDraft(), [refreshDraft, row.state, row.words]);
+  useEffect(() => void refreshDraft(), [refreshDraft, row.state, row.words, row.checking, row.edited]);
 
   if (error) return <main className="notice bad">{error}</main>;
   if (!draft) return <main />;
+  const problems = draft.problems.filter((one) => one.code !== "unfinished" || !row.checking); // the line above the text says it meanwhile
 
   const writing = draft.state === "writing";
   const numbers = new Map<number, number>(); // in the order of the text, as journals print them
@@ -125,11 +145,89 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   const removeAll = async () => {
     if (await sure(`Delete draft ${row.family} with all its ${versions.length} versions forever?`, "Delete all")) void act(async () => { await ask(`${address}?versions=true`, "DELETE"); window.location.hash = `#/project/${project.id}/drafts`; });
   };
+  const edit = () => {
+    place.current = article.current && placeInText(article.current);
+    setChosen(null);
+    setPicked(null);
+    setNote("");
+    setEditing(draft.box);
+  };
+  const endEdit = () => {
+    place.current = area.current && placeInBox(area.current);
+    remember(kept, undefined);
+    setAdding(null);
+    setNote("");
+    setEditing(null);
+  };
+  const change = (now: Box) => {
+    setEditing(now);
+    remember(kept, now.text === draft.box.text ? undefined : now);
+  };
+  const saveEdit = async () => {
+    setSaving(true);
+    setNote("");
+    try {
+      const { id } = await ask<{ id: number }>(`${address}/text`, "PUT", editing);
+      await Promise.all([refresh(), id === row.id && refreshDraft()]);
+      endEdit();
+      if (id !== row.id) window.location.hash = `#/project/${project.id}/drafts/${id}`;
+    } catch (problem) {
+      setNote((problem as Error).message);
+    }
+    setSaving(false);
+  };
+  const cancelEdit = async () => {
+    if (editing!.text === draft.box.text || (await sure("Close without saving? Your changes of this text are lost.", "Don't save"))) endEdit();
+  };
+  /** Puts the number of a work at the cursor, or into the citation that ends there. */
+  const insert = (work: number) => {
+    const field = area.current!;
+    const works = editing!.works.includes(work) ? editing!.works : [...editing!.works, work];
+    const number = works.indexOf(work) + 1;
+    const at = field.selectionEnd;
+    const before = field.value.slice(0, at);
+    const inside = /\[\d[\d\s,;–-]*\]$/.test(before) && !/\\\[[^\]]*\]$/.test(before);
+    field.focus();
+    field.setSelectionRange(inside ? at - 1 : at, inside ? at - 1 : at);
+    document.execCommand("insertText", false, inside ? `, ${number}` : `${/\S$/.test(before) ? " " : ""}[${number}]`); // unlike setRangeText, Ctrl+Z can undo it
+    if (inside) field.setSelectionRange(field.selectionEnd + 1, field.selectionEnd + 1);
+    change({ text: field.value, works });
+  };
   const others = versions.filter((one) => one.id !== row.id && one.words > 0);
   const against = others.find((one) => one.id === other) ?? others.findLast((one) => one.version < row.version) ?? others[0];
   const parent = versions.find((one) => one.id === row.parent);
   const listing = view === "references";
   const source = project.papers.find((paper) => paper.id === pdf);
+
+  const toCheck = problems.length > 0 && (
+    <details className="problems" open={!editing}>
+      <summary data-tip="What the app found by itself, such as doubtful citations and sentences that are too close to a paper">To check in this draft ({problems.length})</summary>
+      <ul>
+        {[...new Set(problems.map((problem) => problem.message))].map((message) => (
+          <li key={message}>
+            <span className="flag">{message}</span>
+            {problems.map((problem, i) => problem.message === message && problem.text && (
+              <div key={i} className="found">
+                <q>{problem.text}</q>
+                {problem.works?.map(({ work, verdict, reason }) => numbers.has(work) && (
+                  <p key={work} className="quiet">
+                    <button className="cite" data-tip={`${inShort(draft.works[work])}\nClick to see what your papers say about it.`} aria-pressed={chosen?.place === `p${i}/${work}`} onClick={() => setChosen({ work, place: `p${i}/${work}`, claim: problem.text })}>[{numbers.get(work)}]</button>{" "}
+                    {verdict === "no" ? "Does not seem to fit." : "Fits only partly."} {reason.replace(/\[?\bW(\d+)\b\]?/g, (_, id) => (numbers.has(Number(id)) ? `[${numbers.get(Number(id))}]` : "another work"))}
+                  </p>
+                ))}
+                {problem.source && (
+                  <p className="quiet">
+                    Your paper says: “{problem.source.text}”{" "}
+                    <button className="link" data-tip="Show the PDF of this paper" onClick={() => setPdf(problem.source!.paper)}>{problem.source.title}</button>
+                  </p>
+                )}
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 
   return (
     <main className={`review ${layout}`}>
@@ -151,45 +249,67 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
         <section className="intro">
           <div className="row tools">
             <div className="switch" role="group" aria-label="What to show">
-              <button className="plain" aria-pressed={view === "text"} data-tip="Show the text of the draft" onClick={() => setView("text")}>
+              <button className="plain" aria-pressed={view === "text"} disabled={editing !== null} data-tip={editing ? "Save or cancel your changes first" : "Show the text of the draft"} onClick={() => setView("text")}>
                 Draft
               </button>
               {!writing && against && row.words > 0 && (
-                <button className="plain" aria-pressed={view === "changes"} data-tip="Show what is different from another version" onClick={() => { setChosen(null); setView("changes"); }}>
+                <button className="plain" aria-pressed={view === "changes"} disabled={editing !== null} data-tip={editing ? "Save or cancel your changes first" : "Show what is different from another version"} onClick={() => { setChosen(null); setView("changes"); }}>
                   Changes
                 </button>
               )}
-              <button className="plain" aria-pressed={listing} disabled={writing} data-tip={writing ? "Ready when the draft is finished" : "Show all works that the draft cites"} onClick={() => { setChosen(null); setView("references"); }}>
+              <button className="plain" aria-pressed={listing} disabled={writing || editing !== null} data-tip={editing ? "Save or cancel your changes first" : writing ? "Ready when the draft is finished" : "Show all works that the draft cites"} onClick={() => { setChosen(null); setView("references"); }}>
                 References <span className="count">{numbers.size}</span>
               </button>
             </div>
-            {versions.length > 1 && (
+            {versions.length > 1 && !editing && (
               <select value={row.id} aria-label="Version" data-tip="Open another version of this draft. A change starts from the version that is open." onChange={(event) => { window.location.hash = `#/project/${project.id}/drafts/${event.target.value}`; }}>
-                {versions.map((one) => <option key={one.id} value={one.id}>Version {one.version}{one.change && `: ${short(one.change)}`}</option>)}
+                {versions.map((one) => <option key={one.id} value={one.id}>Version {one.version}{reason(one)}</option>)}
               </select>
             )}
             <span className="quiet" role="status">
-              {writing ? (stopping ? "Stopping…" : row.checking ? "Checking citations and originality…" : row.change && !row.words ? "The model is reading your request…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words ? `${row.words.toLocaleString()} words` : "No text"}. ${draft.cost === 0 ? "Written on this computer, free" : `Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}`}
+              {writing ? (stopping ? "Stopping…" : row.checking ? "Checking citations and originality…" : row.change && !row.words ? "The model is reading your request…" : row.words ? `Writing… ${row.words.toLocaleString()} words` : "The model is reading and thinking…") : `${row.words ? `${row.words.toLocaleString()} words` : "No text"}. ${row.checking ? "Comparing your sentences with your papers…" : row.edited ? "Edited by you" : draft.cost === 0 ? "Written on this computer, free" : `Cost: ${draft.cost === null ? "not known, see your OpenRouter account" : money(draft.cost)}`}`}
             </span>
             {writing ? (
               <button className="push" disabled={stopping} data-tip="Stop all drafts of this run. What is written so far is kept. An online model must be paid for it." onClick={() => act(() => ask("drafts/stop", "POST"))}>
                 Stop
               </button>
-            ) : (
+            ) : !editing && (
               <button className="push" onClick={remove} data-tip={versions.length > 1 ? "Delete this version forever" : "Delete this draft forever"}>Delete</button>
             )}
           </div>
+          {!writing && draft.text && !listing && view === "text" && (
+            <div className="row tools">
+              {editing ? (
+                <>
+                  <button className="main" disabled={saving} data-tip={row.edited ? "Keep your changes in this version" : "Keep your changes as a new version. This version stays as it is."} onClick={saveEdit}>Save changes</button>
+                  <button disabled={saving} data-tip="Close without saving. Your changes are lost." onClick={cancelEdit}>Cancel</button>
+                  <button aria-pressed={adding !== null} data-tip="Choose a work and put its number at the cursor" onClick={() => setAdding(adding === null ? nearCursor(area.current!) : null)}>Add a citation</button>
+                </>
+              ) : (
+                <>
+                  <button onClick={edit} data-tip="Change the text yourself">Edit</button>
+                  <button onClick={() => setExporting(true)} data-tip="Save this version as a file for Word or LaTeX, with its references">Export</button>
+                </>
+              )}
+            </div>
+          )}
           {note && <p className="notice bad" role="alert">{note}</p>}
-          <div className="scroll" key={view} ref={box}>
+          <div className="scroll" key={`${view} ${editing !== null}`} ref={box}>
             <h1>Draft {row.family}{versions.length > 1 || row.version > 1 ? `, version ${row.version}` : ""}</h1>
-            <p className="quiet">{draft.model_name}</p>
-            {!writing && draft.text && <p className="quiet about">{listing ? "All works that this draft cites. Click a number to see what your papers say about the work." : "Models make mistakes. Click a citation to compare the sentence with its source."}</p>}
+            <p className="quiet">{row.edited ? `Edited by you, ${new Date(row.edited * 1000).toLocaleString()}. Made from version ${parent?.version ?? "that was deleted"} by ${draft.model_name}` : draft.model_name}</p>
+            {editing && <p className="quiet about" id="edit-hint">A number in brackets is a citation. You can move it, delete it, or type one that is already used. Leave an empty line between paragraphs. A line that begins with # is a heading.</p>}
+            {!writing && !editing && draft.text && <p className="quiet about">{listing ? "All works that this draft cites. Click a number to see what your papers say about the work." : "Models make mistakes. Click a citation to compare the sentence with its source."}</p>}
             {row.change && <p className="request">You asked{parent && ` for this change of version ${parent.version}`}: “{row.change}”{draft.part && <span className="quiet"> Only for: “{draft.part}”</span>}</p>}
             {draft.error && <p className="notice warn">{draft.error}</p>}
             {!writing && row.change && !draft.text && parent && (
               <a className="button back" href={`#/project/${project.id}/drafts/${parent.id}`} data-tip="Open the version that you wanted to change, with your request in the box" onClick={() => remember(`follow:${project.id}/${parent.id}`, row.change)}>Back to version {parent.version}</a>
             )}
-            {listing ? (
+            {editing ? (
+              <>
+                {toCheck}
+                <textarea ref={area} aria-label="Text of the draft" aria-describedby="edit-hint" value={editing.text} onChange={(event) => change({ ...editing, text: event.target.value })} />
+              </>
+            ) : listing ? (
               <ul className="references numbered">
                 {[...numbers].map(([work, number]) => (
                   <li key={work}>
@@ -201,35 +321,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
               <Changes key={against.id} project={project.id} draft={draft} numbers={numbers} others={others} against={against} choose={setOther} />
             ) : (
               <>
-                {draft.problems.length > 0 && (
-                  <details className="problems" open>
-                    <summary data-tip="What the app found by itself, such as doubtful citations and sentences that are too close to a paper">To check in this draft ({draft.problems.length})</summary>
-                    <ul>
-                      {[...new Set(draft.problems.map((problem) => problem.message))].map((message) => (
-                        <li key={message}>
-                          <span className="flag">{message}</span>
-                          {draft.problems.map((problem, i) => problem.message === message && problem.text && (
-                            <div key={i} className="found">
-                              <q>{problem.text}</q>
-                              {problem.works?.map(({ work, verdict, reason }) => numbers.has(work) && (
-                                <p key={work} className="quiet">
-                                  <button className="cite" data-tip={`${inShort(draft.works[work])}\nClick to see what your papers say about it.`} aria-pressed={chosen?.place === `p${i}/${work}`} onClick={() => setChosen({ work, place: `p${i}/${work}`, claim: problem.text })}>[{numbers.get(work)}]</button>{" "}
-                                  {verdict === "no" ? "Does not seem to fit." : "Fits only partly."} {reason.replace(/\[?\bW(\d+)\b\]?/g, (_, id) => (numbers.has(Number(id)) ? `[${numbers.get(Number(id))}]` : "another work"))}
-                                </p>
-                              ))}
-                              {problem.source && (
-                                <p className="quiet">
-                                  Your paper says: “{problem.source.text}”{" "}
-                                  <button className="link" data-tip="Show the PDF of this paper" onClick={() => setPdf(problem.source!.paper)}>{problem.source.title}</button>
-                                </p>
-                              )}
-                            </div>
-                          ))}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
+                {toCheck}
                 <article ref={article}>{[...draft.text.matchAll(/[^\n]+(?:\n[^\n]+)*/g)].map(paragraph)}</article>
                 <details>
                   <summary data-tip="The text that you gave the model for this draft">Your {row.change && "first "}request ({draft.length.toLocaleString()} words asked for)</summary>
@@ -241,10 +333,12 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
               </>
             )}
           </div>
-          {!writing && draft.text && !chosen && !listing && <FollowUp project={project.id} draft={draft} picked={picked} clear={() => { setPicked(null); window.getSelection()?.removeAllRanges(); }} busy={busy} refresh={refresh} />}
+          {!writing && draft.text && !chosen && !listing && !editing && <FollowUp project={project.id} draft={draft} picked={picked} clear={() => { setPicked(null); window.getSelection()?.removeAllRanges(); }} busy={busy} refresh={refresh} />}
           {chosen && <Source key={chosen.place + chosen.work} project={project.id} chosen={chosen} number={numbers.get(chosen.work)!} work={draft.works[chosen.work]} pdf={pdf} setPdf={setPdf} close={() => setChosen(null)} />}
+          {editing && adding !== null && !chosen && <AddCitation project={project.id} works={editing.works} near={adding} add={insert} close={() => setAdding(null)} />}
         </section>
       </div>
+      {exporting && <ExportDialog project={project} draft={draft} toCheck={problems.length} close={() => setExporting(false)} />}
     </main>
   );
 }
@@ -298,7 +392,13 @@ function Source({ project, chosen, number, work, pdf, setPdf, close }: { project
   );
 }
 
+/** The sentence before the cursor and the one after it */
+const nearCursor = ({ value, selectionEnd: at }: HTMLTextAreaElement) => value.slice(Math.max(0, at - 250), at + 100);
+
 const wordsOf = (text: string) => new Set(text.replace(TAG, " ").toLowerCase().match(/\p{L}{4,}/gu) ?? []);
+
+/** Why there is this version */
+const reason = (row: DraftRow) => (row.change ? `: ${short(row.change)}` : row.edited ? ": edited by you" : "");
 
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
 
@@ -347,7 +447,7 @@ function Changes({ project, draft, numbers, others, against, choose }: ChangesPr
         <label>
           Compared with{" "}
           <select value={against.id} data-tip="Choose the version to compare with" onChange={(event) => choose(Number(event.target.value))}>
-            {others.map((one) => <option key={one.id} value={one.id}>version {one.version}{one.change && `: ${short(one.change)}`}</option>)}
+            {others.map((one) => <option key={one.id} value={one.id}>version {one.version}{reason(one)}</option>)}
           </select>
         </label>
         <span className="quiet"><ins>Underlined</ins> text is only in this version, <del>crossed out</del> text only in version {against.version}.</span>
