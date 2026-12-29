@@ -135,12 +135,23 @@ export interface Box {
   works: number[]; // in the order of their numbers
 }
 
+/** A citation in a draft: one work and the sentence that cites it */
+export interface Cited {
+  at: number; // where its brackets begin in the text
+  place: number; // which work in the brackets
+  work: number;
+  claim: string; // the sentence without its citations
+  sentence: number | null; // null in a heading
+  fits: boolean | null; // as marked by the user; null: not checked yet
+}
+
 export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking"> {
   prompt: string;
   length: number;
   part: string; // the selected text that was changed; empty: the whole draft
   box: Box;
   sentences: [number, number][]; // where they begin and end in the text
+  citations: Cited[]; // empty while it is being written
   text: string; // cites works by ID, such as [W12, W40]
   works: Record<string, Work>;
   problems: { code: string; message: string; text: string; source?: { paper: number; title: string; text: string }; works?: { work: number; verdict: "partly" | "no"; reason: string }[] }[];

@@ -98,6 +98,7 @@ You choose who writes the drafts:
 3. Press **Write**. Nothing is sent or paid before that. For an online model, the app sends the introductions of the papers that are ready, their reference details and your request, never the PDFs.
 4. Read the drafts in the list **Drafts**. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.
 5. Click a citation to see what your papers say about that work, with the PDF beside the draft.
+6. Press **Review citations** to go through all citations one by one.
 
 **To check in this draft** lists invented works, citations in a form that the app can't check, citations that may not fit their sentence, sentences that are too close to a paper, and sentences that were corrected or rewritten.
 
@@ -106,6 +107,16 @@ The app compares every sentence with the introductions of your papers: 8 or more
 The app also compares every citation with what the papers of the project say about the cited work: the introduction of the work itself, if it is one of your papers, and the sentences that cite it. If the evidence does not support the sentence, the model corrects the sentence or takes out the citation, and the app checks the new sentence again. A correction can't add works or numbers. What is still in doubt is listed with the reason. In a test with 152 citations marked by hand, Gemma 4 E4B found 16 of 17 wrong citations and doubted 17 of 107 right ones. So the check can miss a wrong citation: compare important sentences with their sources yourself.
 
 A model on this computer does this check for nothing, also for online drafts, if one is downloaded. Otherwise the online model does it, and the cost is part of the estimate.
+
+### Review the citations
+
+**Review citations**, above the text, opens the first citation that you have not checked yet. The sentence is marked in the draft, and below it you see what your papers say about the cited work, with the PDF beside it. If the app has a doubt about this citation, it says why.
+
+Press **Right** or **Wrong**, and the next citation opens. **Previous** and **Next** move without a mark. A second click on a mark takes it away. You can stop at any time: the button shows how many are done, and goes on from there.
+
+In the text, checked citations have a ✓ or a ✗. The wrong ones are listed in **To check in this draft**, so that you can correct them with **Edit**. Your mark takes the place of the app's doubt.
+
+A mark belongs to a sentence and a cited work. It also holds in the other versions of the draft, as long as the sentence is the same. When you or a model change the sentence, its citations must be checked again. **Export** tells you how many citations you have not checked.
 
 ### Change a draft
 
@@ -139,7 +150,7 @@ After you save, the app compares your new sentences with the introductions of yo
 
 The references have only what the online databases know. A work that was not found there is given as one of your papers prints it, and the app names its number after the export, so that you can complete it. Nothing is made up.
 
-The export was tested with all 2,078 works of a real project: Microsoft Word opened the file and updated every number, and the LaTeX file became a PDF with Tectonic. It has not been tested with pdfLaTeX yet.
+The export was tested with all 2,078 works of a real project: Microsoft Word opened the file and updated every number, and the LaTeX file became a PDF with Tectonic. An exported draft was also compiled with pdfLaTeX.
 
 You can also copy the text and paste it into your document. **References** above the text shows the list of the cited works, with the same numbers.
 

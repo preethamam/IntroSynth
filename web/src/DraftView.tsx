@@ -1,6 +1,7 @@
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AddCitation } from "./AddCitation";
-import { ask, type Box, type Draft, type DraftRow, type Project, useData, type Work } from "./api";
+import { ask, type Box, type Cited, type Draft, type DraftRow, type Project, useData, type Work } from "./api";
+import { CheckBar } from "./CheckBar";
 import { Divider } from "./Divider";
 import { ExportDialog } from "./ExportDialog";
 import { FollowUp, type Picked } from "./FollowUp";
@@ -16,7 +17,7 @@ const worksIn = (tag: string) => [...tag.matchAll(/W(\d+)/g)].map((match) => Num
 interface Chosen {
   work: number;
   place: string; // which of the citations was clicked
-  claim: string; // the sentence of the draft
+  claim: string; // the sentence of the draft, without its citations; empty in the list of references
 }
 
 interface Evidence {
@@ -37,8 +38,10 @@ interface Props {
 /** One draft. A click on a citation shows what the papers say about that work, beside the PDF. */
 export function DraftView({ project, row, versions, busy, layout, stopping, refresh }: Props) {
   const address = `projects/${project.id}/drafts/${row.id}`;
-  const { data: draft, error, refresh: refreshDraft } = useData<Draft>(address);
+  const { data: draft, setData: setDraft, error, refresh: refreshDraft } = useData<Draft>(address);
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [reviewing, setReviewing] = useState(false); // going through the citations one by one
+  const [allChecked, setAllChecked] = useState(false);
   const [view, setView] = useState<"text" | "changes" | "references">("text");
   const [other, setOther] = useState(row.parent); // the version to compare with
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -82,30 +85,55 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   // The text grows while it is being written
   useEffect(() => void refreshDraft(), [refreshDraft, row.state, row.words, row.checking, row.edited]);
 
+  // The sentence whose citation is open stays in view, also after its source has made the text lower
+  const sentence = draft?.citations.find((one) => same(one, chosen))?.sentence ?? null;
+  const reveal = useCallback(() => {
+    const shown = sentence === null ? null : article.current?.querySelector(`[data-sentence="${sentence}"]`);
+    if (shown) shown.scrollIntoView({ block: shown.getBoundingClientRect().height > box.current!.clientHeight ? "start" : "nearest" });
+  }, [sentence]);
+  useEffect(reveal, [reveal, chosen]);
+
   if (error) return <main className="notice bad">{error}</main>;
   if (!draft) return <main />;
-  const problems = draft.problems.filter((one) => one.code !== "unfinished" || !row.checking); // the line above the text says it meanwhile
+  const steps = draft.citations.filter((one, i, all) => all.findIndex((other) => same(other, one)) === i); // a work that a sentence cites twice is checked once
+  const step = steps.findIndex((one) => same(one, chosen));
+  const checked = steps.filter((one) => one.fits !== null).length;
+  // What the user has decided takes the place of the app's doubts
+  const problems = [
+    ...steps.filter((one) => one.fits === false).map((one) => ({ code: "marked", message: "You marked these citations as wrong. Press Edit, then correct the sentence or take the citation out.", text: one.claim, source: undefined, works: [{ work: one.work, verdict: "no" as const, reason: "" }] })),
+    ...draft.problems
+      .filter((one) => one.code !== "unfinished" || !row.checking) // the line above the text says it meanwhile
+      .map((one) => ({ ...one, works: one.works?.filter(({ work }) => (steps.find((other) => same(other, { work, claim: one.text }))?.fits ?? null) === null) }))
+      .filter((one) => !one.works || one.works.length > 0),
+  ];
 
   const writing = draft.state === "writing";
   const numbers = new Map<number, number>(); // in the order of the text, as journals print them
   for (const [tag] of draft.text.matchAll(TAG)) for (const work of worksIn(tag)) if (!numbers.has(work)) numbers.set(work, numbers.size + 1);
 
-  const cite = (tag: string, place: string, claim: string) =>
-    worksIn(tag).map((work, i) => (
+  const withNumbers = (reason: string) => reason.replace(/\[?\bW(\d+)\b\]?/g, (_, id) => (numbers.has(Number(id)) ? `[${numbers.get(Number(id))}]` : "another work"));
+  const doubt = draft.problems.find((one) => one.text === chosen?.claim && one.works)?.works?.find((one) => one.work === chosen?.work);
+  const cite = (tag: string, start: number) =>
+    worksIn(tag).map((work, i) => {
+      const place = `${start}/${i}`;
+      const one = draft.citations.find((other) => other.at === start && other.place === i);
+      const mark = one?.fits === true ? " fits" : one?.fits === false ? " wrong" : "";
+      return (
       <span key={i}>
         {i > 0 && ", "}
-        <button className="cite" disabled={writing} data-tip={`${inShort(draft.works[work])}\n${writing ? "You can open the source when the draft is finished." : "Click to see what your papers say about it."}`} aria-pressed={chosen?.place === `${place}/${i}`} onClick={() => setChosen(chosen?.place === `${place}/${i}` ? null : { work, place: `${place}/${i}`, claim })}>
+        <button className={`cite${mark}`} disabled={writing} data-tip={`${inShort(draft.works[work])}\n${mark ? `You marked it as ${mark === " fits" ? "right" : "wrong"}.\n` : ""}${writing ? "You can open the source when the draft is finished." : "Click to see what your papers say about it."}`} aria-pressed={chosen?.place === place} onClick={() => (chosen?.place === place ? closeSource() : choose({ work, place, claim: one?.claim ?? "" }))}>
           [{numbers.get(work)}]
         </button>
       </span>
-    ));
+      );
+    });
   /** A piece of the text with its citations. at: where it begins. */
-  const piece = (at: number, end: number, claim: string) => {
+  const piece = (at: number, end: number) => {
     const text = draft.text.slice(at, end);
     const parts: ReactNode[] = [];
     let done = 0;
     for (const match of text.matchAll(TAG)) {
-      parts.push(<Formulas key={`t${done}`} text={text.slice(done, match.index)} />, <span key={match.index}>{cite(match[0], String(at + match.index), claim)}</span>);
+      parts.push(<Formulas key={`t${done}`} text={text.slice(done, match.index)} />, <span key={match.index}>{cite(match[0], at + match.index)}</span>);
       done = match.index + match[0].length;
     }
     parts.push(<Formulas key="end" text={text.slice(done)} />);
@@ -114,7 +142,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   const paragraph = (match: RegExpMatchArray) => {
     const begin = match.index!, end = begin + match[0].length;
     const heading = match[0].match(/^#+\s+/)?.[0].length;
-    if (heading) return <h3 key={begin}>{piece(begin + heading, end, match[0])}</h3>;
+    if (heading) return <h3 key={begin}>{piece(begin + heading, end)}</h3>;
     const parts: ReactNode[] = [];
     let at = begin;
     draft.sentences.forEach(([first, last], number) => {
@@ -122,12 +150,47 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
       parts.push(
         <Fragment key={number}>
           {draft.text.slice(at, first)}
-          <span data-sentence={number} className={picked && number >= picked.first && number <= picked.last ? "picked" : undefined}>{piece(first, last, draft.text.slice(first, last))}</span>
+          <span data-sentence={number} className={(chosen ? number === sentence : picked && number >= picked.first && number <= picked.last) ? "picked" : undefined}>{piece(first, last)}</span>
         </Fragment>,
       );
       at = last;
     });
-    return <p key={begin}>{parts}{piece(at, end, "")}</p>;
+    return <p key={begin}>{parts}{piece(at, end)}</p>;
+  };
+  const choose = (next: Chosen | null) => {
+    setAllChecked(false);
+    setChosen(next);
+  };
+  const closeSource = () => {
+    setReviewing(false);
+    choose(null);
+  };
+  const open = (one: Cited) => choose({ work: one.work, place: `${one.at}/${one.place}`, claim: one.claim });
+  /** The next citation that is not checked yet, also from the beginning again. */
+  const nextOpen = (list: Cited[], after: number) => [...list.slice(after + 1), ...list.slice(0, after + 1)].find((one) => one.fits === null);
+  const review = () => {
+    setReviewing(true);
+    setPicked(null);
+    open(nextOpen(steps, -1) ?? steps[0]);
+  };
+  const mark = async (fits: boolean | null) => {
+    const now = steps[step];
+    setNote("");
+    try {
+      await ask(`${address}/mark`, "PUT", { work: now.work, claim: now.claim, fits });
+    } catch (problem) {
+      setNote((problem as Error).message);
+      return;
+    }
+    const marked = (one: Cited) => (same(one, now) ? { ...one, fits } : one);
+    setDraft((old) => old && { ...old, citations: old.citations.map(marked) });
+    if (!reviewing || fits === null) return;
+    const next = nextOpen(steps.map(marked), step);
+    if (next) open(next);
+    else {
+      closeSource();
+      setAllChecked(true);
+    }
   };
   const act = async (work: () => Promise<unknown>) => {
     setNote("");
@@ -147,7 +210,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   };
   const edit = () => {
     place.current = article.current && placeInText(article.current);
-    setChosen(null);
+    closeSource();
     setPicked(null);
     setNote("");
     setEditing(draft.box);
@@ -211,8 +274,8 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
                 <q>{problem.text}</q>
                 {problem.works?.map(({ work, verdict, reason }) => numbers.has(work) && (
                   <p key={work} className="quiet">
-                    <button className="cite" data-tip={`${inShort(draft.works[work])}\nClick to see what your papers say about it.`} aria-pressed={chosen?.place === `p${i}/${work}`} onClick={() => setChosen({ work, place: `p${i}/${work}`, claim: problem.text })}>[{numbers.get(work)}]</button>{" "}
-                    {verdict === "no" ? "Does not seem to fit." : "Fits only partly."} {reason.replace(/\[?\bW(\d+)\b\]?/g, (_, id) => (numbers.has(Number(id)) ? `[${numbers.get(Number(id))}]` : "another work"))}
+                    <button className="cite" data-tip={`${inShort(draft.works[work])}\nClick to see what your papers say about it.`} aria-pressed={chosen?.place === `p${i}/${work}`} onClick={() => choose({ work, place: `p${i}/${work}`, claim: problem.text })}>[{numbers.get(work)}]</button>{" "}
+                    {problem.code === "marked" ? "" : verdict === "no" ? "Does not seem to fit." : "Fits only partly."} {withNumbers(reason)}
                   </p>
                 ))}
                 {problem.source && (
@@ -253,11 +316,11 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
                 Draft
               </button>
               {!writing && against && row.words > 0 && (
-                <button className="plain" aria-pressed={view === "changes"} disabled={editing !== null} data-tip={editing ? "Save or cancel your changes first" : "Show what is different from another version"} onClick={() => { setChosen(null); setView("changes"); }}>
+                <button className="plain" aria-pressed={view === "changes"} disabled={editing !== null} data-tip={editing ? "Save or cancel your changes first" : "Show what is different from another version"} onClick={() => { closeSource(); setView("changes"); }}>
                   Changes
                 </button>
               )}
-              <button className="plain" aria-pressed={listing} disabled={writing || editing !== null} data-tip={editing ? "Save or cancel your changes first" : writing ? "Ready when the draft is finished" : "Show all works that the draft cites"} onClick={() => { setChosen(null); setView("references"); }}>
+              <button className="plain" aria-pressed={listing} disabled={writing || editing !== null} data-tip={editing ? "Save or cancel your changes first" : writing ? "Ready when the draft is finished" : "Show all works that the draft cites"} onClick={() => { closeSource(); setView("references"); }}>
                 References <span className="count">{numbers.size}</span>
               </button>
             </div>
@@ -289,11 +352,17 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
                 <>
                   <button onClick={edit} data-tip="Change the text yourself">Edit</button>
                   <button onClick={() => setExporting(true)} data-tip="Save this version as a file for Word or LaTeX, with its references">Export</button>
+                  {steps.length > 0 && (
+                    <button aria-pressed={reviewing} onClick={reviewing ? closeSource : review} data-tip={`${checked === steps.length ? "You have checked every citation. Click to go through them again." : "Go through the citations one by one, compare each with its source and mark it as right or wrong"}`}>
+                      Review citations <span className="count">{checked} of {steps.length}</span>
+                    </button>
+                  )}
                 </>
               )}
             </div>
           )}
           {note && <p className="notice bad" role="alert">{note}</p>}
+          {allChecked && <p className="notice good" role="status">You have checked all {steps.length} citations. {steps.some((one) => one.fits === false) ? "Those that you marked as wrong are listed above the text." : "You marked all of them as right."}</p>}
           <div className="scroll" key={`${view} ${editing !== null}`} ref={box}>
             <h1>Draft {row.family}{versions.length > 1 || row.version > 1 ? `, version ${row.version}` : ""}</h1>
             <p className="quiet">{row.edited ? `Edited by you, ${new Date(row.edited * 1000).toLocaleString()}. Made from version ${parent?.version ?? "that was deleted"} by ${draft.model_name}` : draft.model_name}</p>
@@ -313,7 +382,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
               <ul className="references numbered">
                 {[...numbers].map(([work, number]) => (
                   <li key={work}>
-                    <button className="cite" aria-pressed={chosen?.work === work} data-tip="See what your papers say about this work" onClick={() => setChosen({ work, place: "", claim: "" })}>[{number}]</button> <WorkText work={draft.works[work]} />
+                    <button className="cite" aria-pressed={chosen?.work === work} data-tip="See what your papers say about this work" onClick={() => choose({ work, place: "", claim: "" })}>[{number}]</button> <WorkText work={draft.works[work]} />
                   </li>
                 ))}
               </ul>
@@ -334,11 +403,12 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
             )}
           </div>
           {!writing && draft.text && !chosen && !listing && !editing && <FollowUp project={project.id} draft={draft} picked={picked} clear={() => { setPicked(null); window.getSelection()?.removeAllRanges(); }} busy={busy} refresh={refresh} />}
-          {chosen && <Source key={chosen.place + chosen.work} project={project.id} chosen={chosen} number={numbers.get(chosen.work)!} work={draft.works[chosen.work]} pdf={pdf} setPdf={setPdf} close={() => setChosen(null)} />}
+          {chosen && step >= 0 && <CheckBar one={steps[step]} doubt={doubt && `${doubt.verdict === "no" ? "It does not seem to fit." : "It fits only partly."} ${withNumbers(doubt.reason)}`} number={step + 1} count={steps.length} mark={mark} go={(by) => open(steps[step + by])} />}
+          {chosen && <Source key={`${chosen.place} ${chosen.work}`} project={project.id} chosen={chosen} number={numbers.get(chosen.work)!} work={draft.works[chosen.work]} pdf={pdf} setPdf={setPdf} loaded={reveal} close={closeSource} />}
           {editing && adding !== null && !chosen && <AddCitation project={project.id} works={editing.works} near={adding} add={insert} close={() => setAdding(null)} />}
         </section>
       </div>
-      {exporting && <ExportDialog project={project} draft={draft} toCheck={problems.length} close={() => setExporting(false)} />}
+      {exporting && <ExportDialog project={project} draft={draft} toCheck={problems.length} unchecked={steps.length - checked} close={() => setExporting(false)} />}
     </main>
   );
 }
@@ -348,7 +418,7 @@ function WorkText({ work }: { work?: Work }) {
 }
 
 /** What the user's papers say about a cited work: the sentences most like the claim first. */
-function Source({ project, chosen, number, work, pdf, setPdf, close }: { project: string; chosen: Chosen; number: number; work?: Work; pdf: number | null; setPdf: (paper: number) => void; close: () => void }) {
+function Source({ project, chosen, number, work, pdf, setPdf, loaded, close }: { project: string; chosen: Chosen; number: number; work?: Work; pdf: number | null; setPdf: (paper: number) => void; loaded: () => void; close: () => void }) {
   const { data, error } = useData<Evidence>(`projects/${project}/works/${chosen.work}`);
   const claim = wordsOf(chosen.claim);
   const alike = (text: string) => [...wordsOf(text)].filter((word) => claim.has(word)).length;
@@ -358,6 +428,7 @@ function Source({ project, chosen, number, work, pdf, setPdf, close }: { project
   useEffect(() => {
     if (first !== undefined) setPdf(first);
   }, [first, setPdf]);
+  useEffect(loaded, [loaded, data]);
 
   return (
     <aside className="details" aria-label="Source of this citation">
@@ -391,6 +462,9 @@ function Source({ project, chosen, number, work, pdf, setPdf, close }: { project
     </aside>
   );
 }
+
+/** Whether these are the same work and the same sentence */
+const same = (one: { work: number; claim: string }, other: { work: number; claim: string } | null) => one.work === other?.work && one.claim === other.claim;
 
 /** The sentence before the cursor and the one after it */
 const nearCursor = ({ value, selectionEnd: at }: HTMLTextAreaElement) => value.slice(Math.max(0, at - 250), at + 100);

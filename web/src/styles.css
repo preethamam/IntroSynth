@@ -136,6 +136,7 @@ form .row > .below { flex-basis: 100%; margin-bottom: 0; }
 
 .notice { padding: 0.6rem 0.9rem; border-radius: 6px; margin: 0.75rem 0; }
 .notice.warn { background: var(--warn-back); color: var(--warn); }
+.notice.good { background: var(--good-back); color: var(--good); }
 .notice.bad { background: var(--bad-back); color: var(--bad); }
 .error { color: var(--bad); }
 .flag { display: block; color: var(--warn); font-size: 0.9rem; }
@@ -168,6 +169,10 @@ article h3 { font-size: 1.05rem; }
 .cite { font: inherit; display: inline; padding: 0 0.15rem; border: 0; border-radius: 3px; background: var(--tint); color: var(--main); white-space: normal; }
 .cite sup { line-height: 1; }
 .cite.unclear { background: var(--warn-back); color: var(--warn); text-decoration: underline dotted; }
+.cite.fits { background: var(--good-back); color: var(--good); }
+.cite.wrong { background: var(--bad-back); color: var(--bad); }
+.cite.fits::after { content: "✓"; }
+.cite.wrong::after { content: "✗"; }
 .cite[aria-pressed="true"] { outline: 2px solid currentColor; }
 textarea { flex: 1; min-height: 20rem; margin-top: 0.75rem; line-height: 1.6; resize: none; }
 details { margin-top: 1rem; font-size: 0.9rem; overflow-wrap: anywhere; }
@@ -215,6 +220,13 @@ h2.first { margin-top: 0; }
 .follow p, .follow p.quiet { margin: 0.4rem 0 0; }
 .follow :is(select, button:not(.link)) { padding-block: 0.25rem; }
 .picked { background: var(--tint); }
+[data-sentence] { scroll-margin-block: 0.75rem; }
+.verdict { flex: none; gap: 0.5rem; padding: 0.6rem 1.5rem; border-top: 1px solid var(--line); background: var(--back); }
+.verdict + .details { max-height: 38%; border-top: 0; padding-top: 0; }
+.verdict button { padding: 0.25rem 0.6rem; }
+.verdict p { flex-basis: 100%; margin: 0; }
+.verdict .right[aria-pressed="true"] { background: var(--good-back); color: var(--good); }
+.verdict .wrong[aria-pressed="true"] { background: var(--bad-back); color: var(--bad); }
 .compare { margin: 0.75rem 0 0; }
 .scroll > .back { align-self: flex-start; margin-top: 0.5rem; }
 .tools select, .compare select { max-width: 15rem; padding-block: 0.25rem; }

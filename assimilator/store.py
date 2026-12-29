@@ -93,6 +93,13 @@ CREATE TABLE IF NOT EXISTS drafts (
     problems TEXT NOT NULL DEFAULT '[]',  -- JSON: [{code, message, text}]
     cost REAL                      -- dollars; NULL if it is not known
 );
+CREATE TABLE IF NOT EXISTS marks (  -- citations of drafts that the user has compared with their source
+    family INTEGER NOT NULL,       -- the draft, with all its versions
+    work INTEGER NOT NULL,
+    claim TEXT NOT NULL,           -- the sentence without its citations
+    fits INTEGER NOT NULL,         -- 1, or 0 if the source does not support the sentence
+    PRIMARY KEY (family, work, claim)
+);
 CREATE TABLE IF NOT EXISTS info (  -- about the project: name and folder
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -395,6 +402,20 @@ class Project:
                 gone = self._db.execute("SELECT value FROM info WHERE key = ?", (f"changes:{row['family']}",)).fetchone()
                 self._db.execute("INSERT OR REPLACE INTO info VALUES (?, ?)", (f"changes:{row['family']}", str(row["cost"] + (float(gone[0]) if gone else 0.0))))
             self._db.execute("DELETE FROM drafts WHERE id = ?", (draft_id,))
+            self._db.execute("DELETE FROM marks WHERE family NOT IN (SELECT COALESCE(family, id) FROM drafts)")
+
+    def marks(self, family):
+        """{(work, claim): whether it fits}, as the user has marked the citations of a draft."""
+        with self._lock:
+            return {(row["work"], row["claim"]): bool(row["fits"]) for row in self._db.execute("SELECT * FROM marks WHERE family = ?", (family,))}
+
+    def mark(self, family, work, claim, fits):
+        """fits: True, False, or None to take the mark away."""
+        with self._lock, self._db:
+            if fits is None:
+                self._db.execute("DELETE FROM marks WHERE family = ? AND work = ? AND claim = ?", (family, work, claim))
+            else:
+                self._db.execute("INSERT OR REPLACE INTO marks VALUES (?, ?, ?, ?)", (family, work, claim, int(fits)))
 
     def end_drafts(self):
         """Drafts that were being written when the app ended."""

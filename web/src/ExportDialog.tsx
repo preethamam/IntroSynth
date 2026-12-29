@@ -18,7 +18,7 @@ const KINDS: [Kind, string, string][] = [
 ];
 
 /** Saves a version of a draft as a file for Word or LaTeX. */
-export function ExportDialog({ project, draft, toCheck, close }: { project: Project; draft: Draft; toCheck: number; close: () => void }) {
+export function ExportDialog({ project, draft, toCheck, unchecked, close }: { project: Project; draft: Draft; toCheck: number; unchecked: number; close: () => void }) {
   const [kind, setKind] = useState<Kind>(recall<Kind>("export:kind") ?? "word");
   const [folder, setFolder] = useState(recall<string>("export:folder") ?? project.folder);
   const [name, setName] = useState(`${project.name} introduction`);
@@ -77,6 +77,7 @@ export function ExportDialog({ project, draft, toCheck, close }: { project: Proj
           <h2>Export this version</h2>
           <p className="quiet">The file has the text of draft {draft.family}, version {draft.version}, and all works that it cites in the IEEE style. The draft in the app stays.</p>
           {toCheck > 0 && <p className="notice warn">This version still has {toCheck === 1 ? "1 point" : `${toCheck} points`} to check. You find {toCheck === 1 ? "it" : "them"} above its text.</p>}
+          {unchecked > 0 && <p className="notice warn">You have not checked {unchecked === 1 ? "1 citation" : `${unchecked} citations`} yet. To do it, press Cancel, then Review citations.</p>}
           <fieldset>
             <legend>File for</legend>
             {KINDS.map(([value, label, about]) => (

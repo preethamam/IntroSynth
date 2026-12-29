@@ -15,6 +15,7 @@ from ..drafting.follow import Change, most_given, span_of
 from ..drafting.material import collect
 from ..drafting.openrouter import Models, OpenRouterError
 from ..drafting.original import places
+from ..drafting.review import citations_of
 from ..drafting.runs import Busy, DraftRuns
 from ..settings import Settings
 from . import dialog
@@ -58,6 +59,12 @@ class NewChange(ChangeOptions):
 class Edited(BaseModel):
     text: str = Field(max_length=500_000)  # with the numbers of the works in place of their IDs
     works: list[int] = Field(max_length=10_000)  # the works in the order of their numbers
+
+
+class Mark(BaseModel):
+    work: int
+    claim: str = Field(max_length=50_000)  # the sentence, as the draft was given to the page
+    fits: bool | None  # None: not checked
 
 
 class Export(BaseModel):
@@ -165,7 +172,22 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
     def one_draft(project_id: str, draft_id: int):
         draft = draft_of(project_id, draft_id)
         text, works = edit.to_box(draft["text"])
-        return {**draft, "box": {"text": text, "works": works}, "sentences": [] if draft["state"] == "writing" else [[_in_browser(draft["text"], place) for place in span] for span in places(draft["text"])]}
+        shown = {"box": {"text": text, "works": works}, "sentences": [], "citations": []}
+        if draft["state"] != "writing":
+            marks = project_of(project_id).marks(draft["family"])
+            shown["sentences"] = [[_in_browser(draft["text"], place) for place in span] for span in places(draft["text"])]
+            shown["citations"] = [{**one, "at": _in_browser(draft["text"], one["at"]), "fits": marks.get((one["work"], one["claim"]))} for one in citations_of(draft["text"])]
+        return {**draft, **shown}
+
+    @routes.put("/projects/{project_id}/drafts/{draft_id}/mark")
+    def mark_citation(project_id: str, draft_id: int, new: Mark):
+        """The user has compared a citation with its source."""
+        project, draft = project_of(project_id), finished(draft_of(project_id, draft_id))
+        if not any((one["work"], one["claim"]) == (new.work, new.claim) for one in citations_of(draft["text"])):
+            raise HTTPException(409, "This citation is not in the text any more. Open the draft again.")
+        project.mark(draft["family"], new.work, new.claim, new.fits)
+        project.touch()
+        return {}
 
     @routes.get("/projects/{project_id}/drafts/{draft_id}/compare/{other_id}")
     def compare_drafts(project_id: str, draft_id: int, other_id: int):

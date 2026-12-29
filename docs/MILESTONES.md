@@ -105,8 +105,8 @@ How to use it: [APP.md](APP.md)
 
 - [X] Edit drafts and save the changes as a version. Citations can be moved, deleted and added, but never lead to a wrong work, and new sentences are compared with the papers
 - [X] Export to LaTeX (`.tex` with `.bib`) and Word (`.docx`) in the IEEE style (tested with 2,078 works in Microsoft Word and with the LaTeX program Tectonic)
-- [ ] Try an exported file with pdfLaTeX or Overleaf
-- [ ] Review citations: go through the citations of a draft one by one and mark each as checked
+- [X] Try an exported file with pdfLaTeX, and look at the Word file (both checked by hand and good)
+- [X] Review citations: go through the citations of a draft one by one, compare each with its source and mark it as right or wrong. A mark stays in later versions until its sentence changes
 
 ## 7. Release
 
