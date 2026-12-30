@@ -18,6 +18,7 @@ from ..drafting.openrouter import Models, OpenRouterError
 from ..drafting.original import places
 from ..drafting.review import citations_of
 from ..drafting.runs import Busy, DraftRuns
+from ..drafting.strongest import AUTOMATIC, CHOICES
 from ..engine import find_papers
 from ..settings import Settings
 from . import dialog
@@ -32,6 +33,7 @@ class DraftOptions(BaseModel):
     drafts: int = Field(3, ge=1, le=5)
     words: int = Field(2000, ge=300, le=6000)
     questions: bool = False  # the model also asks questions about the draft for the user to think about
+    citations: Literal[CHOICES] = AUTOMATIC  # works behind one claim
     style: str = Field("", max_length=styles.LONGEST)  # how the user writes, if the drafts should follow it
 
     @property
@@ -78,6 +80,10 @@ class Help(BaseModel):
 class Wording(BaseModel):
     claim: str = Field(max_length=50_000)  # the sentence without its citations
     text: str = Field(max_length=50_000)  # the wording, as the draft was given to the page
+
+
+class Fewer(BaseModel):
+    citations: Literal[CHOICES[:-1]] = AUTOMATIC
 
 
 class Edited(BaseModel):
@@ -205,7 +211,7 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
         model, key = chosen(options.model, material, settings)
         check_cost(rank([model], material, options.asked, options.drafts, options.words, limit, questions=options.questions)[0], options, limit, f"This would cost more than your limit of US$ {limit:.2f} per run.")
         try:
-            return {"ids": runs.start(project_id, project, material, model, {**options.model_dump(include={"drafts", "words", "questions"}), "prompt": options.asked}, key, limit)}
+            return {"ids": runs.start(project_id, project, material, model, {**options.model_dump(include={"drafts", "words", "questions", "citations"}), "prompt": options.asked}, key, limit)}
         except Busy:
             raise HTTPException(409, "Other drafts are being written. Wait until they are finished, or stop them.") from None
 
@@ -352,6 +358,24 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
         project.save_draft(draft_id, text=found[0], works=draft["works"], problems=found[1], state="done", cost=0.0 if draft_id != draft["id"] else draft["cost"], edited=int(time()))
         project.touch()
         return {"id": draft_id}
+
+    @routes.post("/projects/{project_id}/drafts/{draft_id}/fewer")
+    def fewer_citations(project_id: str, draft_id: int, new: Fewer):
+        """Keeps only the strongest citations, in a new version. It is free, and no words change. removed: 0 if there is no new version, because all are strong."""
+        project = project_of(project_id)
+        finished(draft_of(project_id, draft_id))
+        runs.give_way(project_id)  # wordings that it finds now would bring the old citations back
+        if runs.active(project_id) or draft_id in runs.comparing(project_id):
+            raise HTTPException(409, "The app is still working on your drafts. Try again when it is finished.")
+        draft = draft_of(project_id, draft_id)
+        text, problems = runs.fewer(draft, usable(project, summary(project_id)), new.citations, project.marks(draft["family"]))
+        removed = len(citations_of(draft["text"])) - len(citations_of(text))
+        if removed:
+            wish = "Keep only the strongest citations" if new.citations == AUTOMATIC else f"Keep at most {new.citations} {'citation' if new.citations == '1' else 'citations'} behind each claim"
+            draft_id = project.add_change(draft, 0.0, change=wish, part="", model=draft["model"], model_name=draft["model_name"])
+            project.save_draft(draft_id, text=text, works={work: shown for work, shown in draft["works"].items() if int(work) in cited(text)}, problems=problems, state="done", cost=0.0)
+            project.touch()
+        return {"id": draft_id, "removed": removed}
 
     def here_for(draft, settings):
         """The models on this computer that can help with a draft, the one that wrote it first."""

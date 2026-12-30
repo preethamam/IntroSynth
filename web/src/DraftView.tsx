@@ -5,6 +5,7 @@ import { CheckBar } from "./CheckBar";
 import { CheckList, DONE } from "./CheckList";
 import { Divider } from "./Divider";
 import { ExportDialog } from "./ExportDialog";
+import { FewerDialog } from "./FewerDialog";
 import { FollowUp, type Picked } from "./FollowUp";
 import { HelpButtons } from "./HelpButtons";
 import { Formulas, inShort, Reference } from "./IntroText";
@@ -60,6 +61,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   const [adding, setAdding] = useState<string | null>(null); // the text at the cursor, for a new citation
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [thinning, setThinning] = useState(false); // choosing how many citations stay
   const [colours, setColours] = useState(recall<boolean>("similarity") ?? true);
   const [near, setNear] = useState<{ sentence: number; pinned: boolean } | null>(null); // the sentence whose wordings are shown
   const wait = useRef<number | undefined>(undefined);
@@ -441,6 +443,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
                         Review citations <span className="count">{checked}/{steps.length}</span>
                       </button>
                     )}
+                    {[...draft.text.matchAll(TAG)].some(([tag]) => worksIn(tag).length > 1) && <button onClick={() => { closeSource(); setThinning(true); }} data-tip="Keep only the strongest works behind each claim. The words stay as they are.">Fewer citations</button>}
                     <button onClick={edit} data-tip="Change the text yourself">Edit</button>
                     <button onClick={() => setExporting(true)} data-tip="Save this version as a file for Word or LaTeX, with its references">Export</button>
                   </>
@@ -546,6 +549,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
           <span data-tip={`Written by ${draft.model_name}`}>{row.edited ? "Edited by you" : cost}</span>
         </StatusHere>
       )}
+      {thinning && <FewerDialog address={address} close={() => setThinning(false)} done={async (id) => { await refresh(); setThinning(false); window.location.hash = `#/project/${project.id}/drafts/${id}`; }} />}
       {exporting && <ExportDialog project={project} draft={draft} toCheck={problems.filter((one) => one.code !== "close" && one.code !== "copied" && one.code !== "rewritten").length} tooClose={draft.problems.filter((one) => one.code === "close" || one.code === "copied").length} unchecked={steps.length - checked} citations={steps.length} close={() => setExporting(false)} />}
     </main>
   );

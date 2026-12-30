@@ -1,8 +1,10 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { ask, type Preferences, type System, useData } from "./api";
+import { DENSITIES } from "./FewerDialog";
 import { KeySettings } from "./KeySettings";
 import { LocalModels, useLocalModels } from "./LocalModels";
 import { ReaderSetup } from "./ReaderSetup";
+import { UpdateNote } from "./Update";
 
 export function SettingsPage() {
   const { data: system, setData, error } = useData<System>("system");
@@ -86,11 +88,30 @@ export function SettingsPage() {
           </span>
         </label>
         <p className="quiet" id="change-limit-hint">For the changes that you ask for in the box below a draft. They do not count towards the limit above.</p>
+        <label>
+          Citations for each claim
+          <select value={form.citations} data-tip="How many works may stand together behind one statement of a new draft" aria-describedby="citations-hint" onChange={(event) => change({ citations: event.target.value as Preferences["citations"] })}>
+            {DENSITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <option value="all">All that fit</option>
+          </select>
+        </label>
+        <p className="quiet" id="citations-hint">For new drafts. The automatic choice keeps the works that fit a claim best, usually one or two. On the New drafts page, a project can have its own choice.</p>
+        <label>
+          New versions of the app
+          <select value={form.updates} data-tip="What the app does when there is a new version" aria-describedby="updates-hint" onChange={(event) => change({ updates: event.target.value as Preferences["updates"] })}>
+            <option value="ask">Tell me, and I install them</option>
+            <option value="auto">Install them when I close the app</option>
+            <option value="off">Do not look for them</option>
+          </select>
+        </label>
+        <p className="quiet" id="updates-hint">The app asks GitHub once a day which version is the newest, and sends nothing about you or your papers. A new version never interrupts your work.</p>
         <div className="row">
           <button className="main" data-tip="Save the settings above">Save</button>
           {note && <span className={failed ? "error" : ""} role="status">{note}</span>}
         </div>
       </form>
+      <h2>Updates</h2>
+      <UpdateNote settings />
       <h2>Online models</h2>
       <KeySettings />
       <h2>Model on this computer</h2>

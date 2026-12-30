@@ -17,6 +17,7 @@ from .ideas import incomplete, keep_wordings, questions_of, suggest, wanted_of, 
 from .original import make_original
 from .parts import Unusable, write_parts
 from .prompts import TONES, messages, read_rewritten, rewrite_messages, same_messages
+from .strongest import AUTOMATIC, fewer, only_strongest
 from .support import make_supported, read_same, same_form
 from .writer import SPARE, THINKING, DraftError, body, write
 
@@ -162,7 +163,7 @@ class DraftRuns:
         return True
 
     def start(self, project_id, project, material, model, options, key, limit):
-        """Start a run and give the IDs of its drafts. options: prompt, drafts and words. A local model needs no key."""
+        """Start a run and give the IDs of its drafts. options: prompt, drafts and words, and citations, one of strongest.CHOICES. A local model needs no key."""
         return self._begin(project_id, project, material, model, options, key, limit, lambda: project.add_drafts(options["drafts"], prompt=options["prompt"], length=options["words"], model=model["id"], model_name=model["name"]))
 
     def change(self, project_id, project, material, model, parent, change, planned, key, limit):
@@ -306,6 +307,14 @@ class DraftRuns:
                     self._declined.add(unasked)
                 self._state.update(active=False, stopping=False, helping={}, failed={draft["id"]: problem} if problem else {})
 
+    def fewer(self, draft, material, choice, marks):
+        """The text of a finished draft with only the strongest citations behind each claim, and its problems. It needs no language model and changes no words."""
+        closeness = self._closeness([source.text for source in material.sentences[:1]])  # only claims are compared, with what the papers say about the cited works
+        try:
+            return fewer(draft["text"], draft["problems"], material.about, closeness.likeness, choice, marks)
+        finally:
+            closeness.close()
+
     def comparing(self, project_id):
         """The IDs of the drafts whose edited sentences are being compared."""
         with self._lock:
@@ -352,7 +361,7 @@ class DraftRuns:
         again = sum(part["cost"] for part in expected["parts"] if part["name"] in ("close", "rewriting")) / ROUNDS
         checking = sum(part["cost"] for part in expected["parts"] if part["name"] in ("evidence", "checking"))
         ideas = sum(part["cost"] for part in expected["parts"] if part["name"] in ("ideas", "wordings", "questions"))
-        asks = bool(options.get("questions"))
+        asks, density = bool(options.get("questions")), options.get("citations", AUTOMATIC)
         session, spent = uuid.uuid4().hex, []
         known = set(cited(material.list))  # not all works of the project: the model can only know those that it was given
         if change:
@@ -446,7 +455,7 @@ class DraftRuns:
                 on_text(new)
 
             try:
-                return {"text": change_in_parts(change, material, ask, closeness.alike) if change else write_parts(material, options["prompt"], options["words"], ask, closeness.alike, show), "finish": "stop", "cost": 0.0}
+                return {"text": change_in_parts(change, material, ask, closeness.alike) if change else write_parts(material, options["prompt"], options["words"], ask, closeness.alike, show, density), "finish": "stop", "cost": 0.0}
             except _Stopped:
                 return {"text": text, "finish": "stopped", "cost": 0.0}
             except UnusableChange as error:
@@ -472,15 +481,15 @@ class DraftRuns:
                 if sum(spent) + expected["cost"] > limit:
                     raise DraftError("Not written, because the drafts before it have used up your spending limit.")
                 if model.get("parts") or change and model.get("local"):
-                    self._finish(project, material, draft_id, in_parts(on_text), known, closeness, options["words"], here, *helpers(draft_id, 0.0), change, free=True, asks=options["prompt"] if asks else None)
+                    self._finish(project, material, draft_id, in_parts(on_text), known, closeness, options["words"], here, *helpers(draft_id, 0.0), change, free=True, asks=options["prompt"] if asks else None, density=density)
                     return
-                content = request(change.messages(material) if change else messages(material, options["prompt"], options["words"], number, len(ids), cache=len(ids) > 1 and model["id"].startswith(NEEDS_MARK)), options["words"], sent, session)
+                content = request(change.messages(material) if change else messages(material, options["prompt"], options["words"], number, len(ids), cache=len(ids) > 1 and model["id"].startswith(NEEDS_MARK), citations=density), options["words"], sent, session)
                 result = write(key, content, self._stop, reading.set, on_text, openrouter.ask)
                 spent.append(expected["cost"] if result["cost"] is None else result["cost"])
                 if change:
                     project.save_draft(draft_id, cost=result["cost"])
                     result = _applied(change, result)
-                self._finish(project, material, draft_id, result, known, closeness, options["words"], here, *helpers(draft_id, result["cost"]), change, free=bool(model.get("local")), asks=options["prompt"] if asks else None)
+                self._finish(project, material, draft_id, result, known, closeness, options["words"], here, *helpers(draft_id, result["cost"]), change, free=bool(model.get("local")), asks=options["prompt"] if asks else None, density=density)
             except DraftError as error:
                 project.save_draft(draft_id, state="stopped" if self._stop.is_set() else "failed", error=str(error), **({"cost": 0.0} if model.get("local") else {}))
             except Exception as error:
@@ -499,8 +508,8 @@ class DraftRuns:
         finally:
             closeness.close()
 
-    def _finish(self, project, material, draft_id, result, known, closeness, words, here, rewrite, check, same, idea, change=None, free=False, asks=None):
-        """asks: the request, if the model is also to ask questions about the draft; otherwise None."""
+    def _finish(self, project, material, draft_id, result, known, closeness, words, here, rewrite, check, same, idea, change=None, free=False, asks=None, density=AUTOMATIC):
+        """asks: the request, if the model is also to ask questions about the draft; otherwise None. density: how many citations stay behind each claim. In a change they all stay, because the user may have asked for more."""
         project.save_draft(draft_id, text=result["text"], cost=result["cost"])  # it is paid, so keep it whatever happens next
         text, problems = clean(result["text"], known)
         if text:
@@ -509,8 +518,11 @@ class DraftRuns:
             whole, notes = result["finish"] == "stop", {}
             skip = frozenset(sentences_of(change.text)) if change else frozenset()
             if whole:
+                def choose(text, doubt):
+                    return only_strongest(text, material.about, closeness.likeness, density, doubt)
+
                 most, corrected = (None, None) if here else checks(words)
-                text, notes = make_supported(text, material.about, check, local.CHECK_BATCH if here else CHECK_BATCH, most, corrected, skip)
+                text, notes = make_supported(text, material.about, check, local.CHECK_BATCH if here else CHECK_BATCH, most, corrected, skip, None if change else choose)
             text, more = make_original(text, material, closeness, None if free else words, rewrite if whole else lambda _: None, notes, skip, same)
             problems += ([notes[None]] if None in notes else []) + more
             if change:

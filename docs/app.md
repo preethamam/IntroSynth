@@ -18,6 +18,8 @@ The window uses the Microsoft Edge WebView2 Runtime, which is part of Windows 11
 
 Uninstalling removes the app and the reading tools. Your projects stay.
 
+When there is a new version, a line above the page says so. **Update** downloads its setup file to a temporary folder while you go on working. **Install and restart** then closes the app, installs the new version and opens it again. This is not possible while the app is reading papers or writing, or while a text has unsaved changes. The app takes only a file from the [releases of this project](https://github.com/preethamam/IntroSynth/releases) whose checksum is the one that GitHub gives for it, and compares it again just before the installation. The setup file is not signed, so this does not protect you if someone takes over the GitHub account of the project.
+
 There is no finished setup file for download yet. To build one, you need Python 3.11 or newer, [Node.js](https://nodejs.org) and [Inno Setup 6](https://jrsoftware.org/isdl.php):
 
 ```
@@ -95,7 +97,7 @@ You choose who writes the drafts:
 
 1. Press **New drafts**, above the list of papers, and describe your topic, your contributions and what to stress. If you like, also name the gap that you see and your main argument: the draft then leads to your point.
    - **Learn my writing style** reads a folder with papers that you wrote and describes your style in a few sentences: sentence length, passive voice, linking words, spelling and so on. You can change the description, and it serves for all projects. This happens on your computer. A model gets only the description, never your papers, so a draft can't repeat your old sentences.
-2. Choose the number of drafts and their length, then who writes. For online models, the app ranks the models by quality and cost and shows what the run will cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter.
+2. Choose the number of drafts, their length and how many citations a claim may have, then who writes. For online models, the app ranks the models by quality and cost and shows what the run will cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter.
 3. Press **Write**. Nothing is sent or paid before that. For an online model, the app sends the introductions of the papers that are ready, their reference details and your request, never the PDFs.
 4. Read the drafts in the list **Drafts**. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.
 5. Click a citation to see what your papers say about that work, with the PDF beside the draft.
@@ -116,6 +118,14 @@ A model on this computer does both for nothing, also for online drafts. Otherwis
 The app also compares every citation with what the papers of the project say about the cited work: the introduction of the work itself, if it is one of your papers, and the sentences that cite it. If the evidence does not support the sentence, the model corrects the sentence or takes out the citation, and the app checks the new sentence again. A correction can't add works or numbers. What is still in doubt is listed with the reason. In a test with 152 citations marked by hand, Gemma 4 E4B found 16 of 17 wrong citations and doubted 17 of 107 right ones. So the check can miss a wrong citation: compare important sentences with their sources yourself.
 
 A model on this computer does this check for nothing, also for online drafts, if one is downloaded. Otherwise the online model does it, and the cost is part of the estimate.
+
+### How many citations
+
+Models like to put many citations behind one sentence. With **Only the strongest (automatic)**, the app keeps the works that fit a claim best, usually one or two and at most three. You can also choose at most 1, 2 or 3, or **All that fit**.
+
+The app scores each work by what your papers say about it: how near this is to the claim in meaning and in words. A work that is nearly as strong as the strongest stays. Works that did not pass the citation check go first, and a paper that only repeats another work's finding counts a little less. At least one citation always stays. In a test with 152 citations marked by hand, the score put a right citation above a wrong one in 86 of 100 comparisons. So a good work can go too: earlier versions stay, and **Edit** puts a citation back.
+
+**Fewer citations**, above a finished draft, does the same in a new version. It is free, takes about ten seconds and changes no words. Citations that you marked as right stay. When you ask the model for a change, the app keeps all citations of the new sentences, because you may have asked for more.
 
 ### Review the citations
 
@@ -180,6 +190,8 @@ You can also copy the text and paste it into your document. **References** above
 - **Highest cost of all changes of one draft:** the limit for the changes in the box below a draft, US$ 2 unless you change it. It is separate from the limit for a run, and deleted versions count too.
 - **Model on this computer:** download it, delete it, or choose a folder on another drive before the download.
 - **OpenRouter key:** needed only for online models. It is kept in the password store of your computer (on Windows: Credential Manager), not in a file.
+- **Citations for each claim:** the choice for new drafts, [only the strongest](#how-many-citations) unless you change it. A project can have its own choice on the **New drafts** page.
+- **New versions of the app:** the app tells you about them. It can also install them by itself after you close the app, or not look for them. It asks GitHub once a day and sends nothing about you.
 - **Graphics cards:** all cards with enough free memory are used unless you untick them.
 
 ## Where things are kept

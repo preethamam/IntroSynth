@@ -21,6 +21,15 @@ The researcher's request decides the subject, emphasis, structure, tone and leng
 
 Answer with the introduction only: paragraphs separated by an empty line. No title, no headings unless the request asks for them, no list of references, no comments."""
 
+_BEST = "Choose the works whose introductions say it most clearly, and prefer the work that did or found it over a paper that only mentions it. Put no row of citations behind a general sentence."
+CITATIONS = {  # how many works stand behind a claim; the app also takes out the weaker ones afterwards, see strongest.py
+    "auto": f"Citations: give each claim the one or two works that support it best, and three only if it really rests on all of them. {_BEST}",
+    "1": f"Citations: give each claim only the one work that supports it best. {_BEST}",
+    "2": f"Citations: give each claim at most two works, those that support it best. {_BEST}",
+    "3": f"Citations: give each claim at most three works, those that support it best. {_BEST}",
+    "all": "Citations: give each claim all works from the list that support it well.",
+}
+
 STYLE = """- Be direct. Make the thing or the people that act the subject, use an active verb where the sentence allows it, and come to the main statement at once, not after a long clause. For example "Surgeons use robots to place screws", not "To put screws where they belong, a turn to robots has been observed among surgeons".
 - Be brief: about as many words as the old sentence, better fewer. No roundabout, figurative or chatty expressions, and no beginning such as "Reported to ...," or "It is observed that ..."."""
 
@@ -76,12 +85,12 @@ WAYS = (
 )
 
 
-def messages(material, request, words, number, drafts, cache=False):
+def messages(material, request, words, number, drafts, cache=False, citations="auto"):
     """cache: mark the material for reuse, which some companies need."""
     source = {"type": "text", "text": material.text}
     if cache:
         source["cache_control"] = {"type": "ephemeral"}
-    task = f"# The researcher's request\n\n{request.strip() or 'Write an introduction on the common subject of these papers.'}\n\nLength: about {words} words."
+    task = f"# The researcher's request\n\n{request.strip() or 'Write an introduction on the common subject of these papers.'}\n\nLength: about {words} words.\n\n{CITATIONS[citations]}"
     if drafts > 1:
         task += f"\n\nThis is one of {drafts} alternative versions, so give it a character of its own. Unless the request asks for another structure: {WAYS[(number - 1) % len(WAYS)]}"
     return [{"role": "system", "content": RULES}, {"role": "user", "content": [source, {"type": "text", "text": task}]}]

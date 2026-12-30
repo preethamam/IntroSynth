@@ -18,11 +18,13 @@ from pydantic import BaseModel, Field
 
 from ..drafting.local import Downloads
 from ..drafting.runs import DraftRuns
+from ..drafting.strongest import AUTOMATIC, CHOICES
 from ..engine import find_papers
 from ..readers.setup import ReaderSetup
 from ..references.bibliography import Entry
 from ..references.citations import link
 from ..settings import Settings, all_gpus, busy_gpus
+from ..updates import UpdateError, Updates
 from . import dialog
 from .drafts import draft_routes
 from .jobs import Busy, Jobs
@@ -70,6 +72,8 @@ class Preferences(BaseModel):
     contact_email: str = Field("", max_length=200, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
     cpu_percent: int = Field(80, ge=10, le=100)
     gpus: str = Field("", pattern=r"^$|^none$|^\d+(,\d+)*$")
+    updates: Literal["ask", "auto", "off"] = "ask"
+    citations: Literal[CHOICES] = AUTOMATIC
 
 
 def open_flags(paper, cited, unclear):
@@ -114,7 +118,7 @@ def category(paper):
     return "review" if paper["flags"] else "ready"
 
 
-def create_app(library, key, jobs=None, models=None, drafts=None):
+def create_app(library, key, jobs=None, models=None, drafts=None, updates=None):
     app = FastAPI(title="IntroSynth", docs_url=None, redoc_url=None, openapi_url=None)
     jobs = jobs or Jobs(library)
     app.state.jobs = jobs
@@ -123,6 +127,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
     app.state.quit = lambda: None  # set by run.py
     app.state.window = None  # the app's own window, if it has one; set by run.py
     setup = app.state.setup = ReaderSetup()
+    updates = app.state.updates = updates or Updates()
     view_file = library.folder.parent / "view.json"
     view_lock = threading.Lock()
 
@@ -182,7 +187,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
         return {
             "gpus": all_gpus(), "usable_gpus": sorted(set(gpus)), "threads": settings.threads(), "docling": settings.has_docling(),
             "paddle": settings.has_paddle(bool(gpus)), "setup": setup.state(),
-            "preferences": {"draft_limit": settings.draft_limit, "change_limit": settings.change_limit, "contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus},
+            "preferences": {"draft_limit": settings.draft_limit, "change_limit": settings.change_limit, "contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus, "updates": settings.updates, "citations": settings.citations},
         }
 
     @app.get("/api/computer")
@@ -207,6 +212,29 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
     def stop_reader():
         setup.stop()
         return setup.state()
+
+    @app.get("/api/update")
+    def update():
+        """Whether there is a new version of the app, and how far its download is."""
+        return updates.state()
+
+    @app.post("/api/update/{what}")
+    def do_update(what: Literal["look", "load", "restart"]):
+        """look: ask for a new version now. load: download it. restart: install it and open the app again."""
+        if what == "look" and not updates.look():
+            raise HTTPException(502, "The page with the versions could not be reached. Check your internet connection.")
+        if what == "load":
+            updates.load()
+        if what == "restart":
+            drafts.give_way()
+            if jobs.state().get("active") or drafts.active() or downloads.active() or setup.state()["active"]:
+                raise HTTPException(409, "The app is still working. Install the new version when it has finished.")
+            try:
+                updates.restart()
+            except UpdateError as error:
+                raise HTTPException(409, str(error)) from None
+            app.state.quit()
+        return updates.state()
 
     @app.post("/api/quit")
     def quit_app():

@@ -68,6 +68,7 @@ def serve(port=0, show="window"):
         server = uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=3))
         app.state.quit = lambda: setattr(server, "should_exit", True)
         app.state.setup.start()  # installs the readers if they are missing or outdated
+        app.state.updates.start()
         try:
             if show != "window" or not run_in_window(app, server, listener, address):
                 print(f"The app is running at {address}\nPress Ctrl+C here to close it.", flush=True)
@@ -84,6 +85,7 @@ def serve(port=0, show="window"):
             app.state.downloads.stop()
             app.state.drafts.wait(10)
             app.state.jobs.wait(20)  # finished papers are saved; the readers end with this process
+            app.state.updates.finish()  # a new version is installed when this process has ended
 
 
 def run_in_window(app, server, listener, address):

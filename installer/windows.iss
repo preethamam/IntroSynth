@@ -37,6 +37,7 @@ Name: "{autodesktop}\IntroSynth"; Filename: "{app}\IntroSynth.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\IntroSynth.exe"; Description: "{cm:LaunchProgram,IntroSynth}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\IntroSynth.exe"; Flags: nowait; Check: Reopen
 
 #ifndef KeepReader
 ; KeepReader is for testing the uninstaller on a computer where the app is in use
@@ -50,6 +51,27 @@ Type: filesandordirs; Name: "{localappdata}\IntroSynth\reader"
 const
   WebView2 = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   WebView2Setup = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
+
+{ The app starts this file with /UPDATE=1 when it closes, to replace itself. Then its last files may still be in use for a moment. }
+function InitializeSetup: Boolean;
+var
+  Tries: Integer;
+begin
+  Result := True;
+  if ExpandConstant('{param:UPDATE|0}') = '1' then
+    for Tries := 1 to 300 do
+      if CheckForMutexes('IntroSynthApp') then
+        Sleep(200)
+      else begin
+        Sleep(500);
+        Break;
+      end;
+end;
+
+function Reopen: Boolean;
+begin
+  Result := ExpandConstant('{param:REOPEN|0}') = '1';
+end;
 
 function HasVersion(Root: Integer; Path: String): Boolean;
 var

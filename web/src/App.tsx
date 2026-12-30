@@ -6,6 +6,7 @@ import { Pane } from "./Pane";
 import { SettingsPage } from "./SettingsPage";
 import { StatusBar } from "./StatusBar";
 import { sure } from "./sure";
+import { UpdateNote } from "./Update";
 import { remember } from "./view";
 import { Workspace } from "./Workspace";
 
@@ -93,6 +94,7 @@ export function App() {
           {lost}
         </p>
       )}
+      {page !== "settings" && <UpdateNote />}
       {content}
       <StatusBar project={page === "project" ? projects?.find(({ id }) => id === project) : undefined} projects={projects ?? []} job={job} />
       </div>

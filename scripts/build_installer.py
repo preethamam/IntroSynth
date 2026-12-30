@@ -13,6 +13,9 @@ from pathlib import Path
 
 from build_web import ROOT, TARGET, cache_folder
 
+sys.path.insert(0, str(ROOT))
+from assimilator import VERSION  # noqa: E402
+
 BASE = cache_folder().parent
 ENVIRONMENT = BASE / "installer-env"
 WORK = BASE / "installer-build"
@@ -79,9 +82,10 @@ def main():
     compiler = inno_setup()
     if not compiler:
         sys.exit("Inno Setup 6 was not found, so there is no setup file. Install it from https://jrsoftware.org/isdl.php")
-    run(compiler, "/Q", f"/DVersion={project['version']}", f"/DSource={program}", f"/DOutput={WORK}", f"/DIcon={ROOT / 'assimilator' / 'server' / 'icon.ico'}", ROOT / "installer" / "windows.iss")
+    run(compiler, "/Q", f"/DVersion={VERSION}", f"/DSource={program}", f"/DOutput={WORK}", f"/DIcon={ROOT / 'assimilator' / 'server' / 'icon.ico'}", ROOT / "installer" / "windows.iss")
     setup = next(WORK.glob("*-setup.exe"))
     print(f"Built {setup} ({setup.stat().st_size / 1e6:.0f} MB)")
+    print(f"The app finds it as an update only in a GitHub release with the tag v{VERSION} and under this file name.")
 
 
 if __name__ == "__main__":

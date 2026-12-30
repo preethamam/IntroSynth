@@ -49,6 +49,10 @@ class Closeness:
         """A table of how much each two sentences say the same, from 0 to 1, or None if the model can't be used."""
         return self._ask({"alike": sentences}, len(sentences)) if sentences else []
 
+    def likeness(self, claims, others):
+        """The same between each claim and each of the other sentences."""
+        return self._ask({"alike": claims, "to": others}, len(claims)) if claims and others else [[] for _ in claims]
+
     def _send(self, content):
         self._process.stdin.write(json.dumps(content) + "\n")
         self._process.stdin.flush()
@@ -161,7 +165,8 @@ def main():
         question = json.loads(line)
         if isinstance(question, dict):
             each = torch.stack([whole for whole, *_ in read(question["alike"])])
-            print(json.dumps([[round(value, 3) for value in row] for row in (each @ each.T).tolist()]), file=answers, flush=True)
+            to = torch.stack([whole for whole, *_ in read(question["to"])]) if "to" in question else each
+            print(json.dumps([[round(value, 3) for value in row] for row in (each @ to.T).tolist()]), file=answers, flush=True)
             continue
         results = []
         for whole, words, spelled in read(question):

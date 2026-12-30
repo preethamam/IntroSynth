@@ -91,6 +91,7 @@ How to use it: [app.md](app.md)
 - [X] Tune drafts with follow-up prompts in a box below the draft, with a separate spending limit (tested with the two models on this computer and with two online models)
 - [ ] Test the best models on the task itself: the same papers for each, scored on correct citations, coverage and writing. Show this score in the app
 - [X] Match the author's writing style: the app describes it from the author's own papers, on this computer, and only this description goes to the model. In test drafts, sentence length, “we” and spelling followed it mostly; Gemma 4 E4B still used too many linking words
+- [X] Keep only the strongest citations behind each claim, by itself or with a limit that the user chooses, also for finished drafts (two test drafts: from up to 6 works behind a claim to 3 at most, and from 27 and 28 cited works to 18)
 - [X] Check every citation against its source, correct what the source does not support, and show what is still in doubt (in a test with 152 citations marked by hand, 16 of 17 wrong ones found and 17 of 107 right ones doubted)
 - [X] **Very important:** find sentences that copy a source or stay too close to it, have them rewritten and check again
 - [X] **Very important:** test the rewriting with real models (14 introductions: 77 of about 820 sentences were too close to a source, 21 after the rewriting; all citations and numbers kept)
@@ -120,7 +121,7 @@ How to use it: [app.md](app.md)
 - [ ] Combine drafts from several subjects
 - [ ] Build installers for Windows, macOS and Linux, and test the app's window on each
 - [ ] Install PaddleOCR-VL automatically on macOS and Linux too
-- [ ] Update the app from inside: show "A new version of IntroSynth is available" with a button that downloads the setup file to a temporary folder, checks that it is genuine and complete, installs it and opens the app again. Never during a run or with unsaved changes. Optional setting: update silently
+- [X] Update the app from inside (tested with an installed copy and a made-up release on the same computer; still to try with the first real release): show "A new version of IntroSynth is available" with a button that downloads the setup file to a temporary folder, checks that it is genuine and complete, installs it and opens the app again. Never during a run or with unsaved changes. Optional setting: update silently
 - [ ] Before each release, test new versions of PaddleOCR-VL and Docling: automatic tests, the 40 checked papers and the installed app. Take them only if the results are at least as good
 - [ ] Test accuracy on at least 100 papers (target: 98%)
 - [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](app.md#make-the-video-again))

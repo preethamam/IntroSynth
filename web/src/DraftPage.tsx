@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ask, type DraftList, type Project, useData } from "./api";
+import { ask, type DraftList, type Preferences, type Project, type System, useData } from "./api";
+import { DENSITIES } from "./FewerDialog";
 import { Icon } from "./Icon";
 import { lack, LocalModels, useLocalModels } from "./LocalModels";
 import { StyleBox, type Style } from "./StyleBox";
@@ -32,6 +33,7 @@ interface Options {
   styled: boolean; // the drafts follow the way in which the user writes
   drafts: number;
   words: number;
+  citations?: Preferences["citations"]; // works behind one claim; without a choice, that of the settings
 }
 
 interface Estimate {
@@ -77,6 +79,8 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   const here = useLocalModels();
   const { data: key } = useData<{ saved: boolean }>("openrouter/key");
   const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: PROMPT, gap: "", argument: "", questions: true, styled: true, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const { data: system } = useData<System>("system");
+  const citations = options.citations ?? system?.preferences.citations ?? "auto";
   const [style, setStyle] = useState<Style | null>(null);
   useEffect(() => { ask<Style>("style").then(setStyle, () => setStyle({ text: "", papers: [], unread: [] })); }, []);
   const [estimate, setEstimate] = useState<Estimate | null>(null);
@@ -125,7 +129,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
     setSending(true);
     setRefused("");
     try {
-      const { ids } = await ask<{ ids: number[] }>(`projects/${id}/drafts`, "POST", { prompt, style: followed, questions: options.questions, drafts: options.drafts, words: options.words, model: model!.id, cost: model!.cost });
+      const { ids } = await ask<{ ids: number[] }>(`projects/${id}/drafts`, "POST", { prompt, style: followed, questions: options.questions, drafts: options.drafts, words: options.words, citations, model: model!.id, cost: model!.cost });
       await refresh();
       window.location.hash = `#/project/${id}/drafts/${ids[0]}`;
     } catch (problem) {
@@ -198,8 +202,16 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
               {[500, 1000, 1500, 2000, 2500, 3000, 4000].map((number) => <option key={number}>{number}</option>)}
             </select>
           </label>
+          <label>
+            Citations for each claim
+            <select value={citations} data-tip="How many works may stand together behind one statement" aria-describedby="citations-hint" onChange={(event) => change({ citations: event.target.value as Options["citations"] })}>
+              {DENSITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <option value="all">All that fit</option>
+            </select>
+          </label>
         </div>
         <p className="quiet" id="size-hint">Several drafts let you compare and choose. The length is a goal; a draft can be shorter or longer. {local ? "More drafts and longer ones take more time." : "More drafts and longer ones cost more."}</p>
+        <p className="quiet" id="citations-hint">“Only the strongest” keeps the works that fit a claim best by what your papers say about them, usually one or two. The settings have the choice for new projects.</p>
         <label className="check">
           <input type="checkbox" checked={options.questions} data-tip="After the writing, the model looks for open points in the draft that only you can decide" aria-describedby="questions-hint" onChange={(event) => change({ questions: event.target.checked })} />
           <span>Also suggest a few questions to think about</span>

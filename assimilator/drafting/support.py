@@ -150,12 +150,13 @@ def _groups(items, size):
     return [items[at:at + size] for at in range(0, len(items), size)]
 
 
-def make_supported(text, about, ask, batch, most=None, words=None, skip=frozenset()):
+def make_supported(text, about, ask, batch, most=None, words=None, skip=frozenset(), choose=None):
     """Give the text and notes about its sentences: {sentence: {code, message, works}}, with None as the key of a note on the whole text.
 
     ask: gets messages, the form of the answer and how many words it may have, and gives the answer or None.
     most, words: at most so many citations are judged at first, and so many words are corrected, because an online model costs money.
     skip: sentences that were checked before.
+    choose: gets the text and doubt(work, sentence), and gives the text with only the strongest citations. It comes before the corrections, so that no sentence is changed for a work that goes anyway.
     """
     spans = places(text)
     sentences = [text[start:end] for start, end in spans]
@@ -180,6 +181,12 @@ def make_supported(text, about, ask, batch, most=None, words=None, skip=frozense
 
     pairs = list(dict.fromkeys(pair for sentence in sentences if sentence not in skip for pair in pairs_of(sentence, about)))
     verdicts = judge(pairs[:most])
+    if choose:
+        fewer = choose(text, lambda work, sentence: WEIGHT[(verdicts.get((work, sentence)) or ("yes",))[0]])
+        now = [fewer[start:end] for start, end in places(fewer)]
+        if len(now) == len(sentences):
+            verdicts.update({(work, new): verdicts.get((work, old)) for old, new in zip(sentences, now) for work, _ in pairs_of(new, about)})
+            text, spans, sentences = fewer, places(fewer), now
     wrong = {}
     for number, sentence in enumerate(sentences):
         if sentence in skip:

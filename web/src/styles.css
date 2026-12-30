@@ -135,6 +135,7 @@ form .row > .below { flex-basis: 100%; margin-bottom: 0; }
 .papers .none { margin: 0; padding: 0.2rem 0.5rem 0.4rem 1.6rem; }
 
 .notice { padding: 0.6rem 0.9rem; border-radius: 6px; margin: 0.75rem 0; }
+.notice.update { margin: 0; border-radius: 0; }
 .notice.warn { background: var(--warn-back); color: var(--warn); }
 .notice.good { background: var(--good-back); color: var(--good); }
 .notice.bad { background: var(--bad-back); color: var(--bad); }

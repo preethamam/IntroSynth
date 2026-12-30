@@ -199,6 +199,8 @@ export interface Preferences {
   contact_email: string;
   cpu_percent: number;
   gpus: string;
+  updates: "ask" | "auto" | "off";
+  citations: "auto" | "1" | "2" | "3" | "all"; // works behind one claim, unless a project has its own choice
 }
 
 export interface System {

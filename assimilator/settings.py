@@ -122,6 +122,8 @@ class Settings:
     draft_limit: float = 5.0  # dollars that a run of drafts may cost at most
     change_limit: float = 2.0  # dollars that all follow-up changes of one draft may cost together
     local_folder: str = ""  # where the models for drafts are kept; empty: with the readers of the app
+    citations: str = "auto"  # works behind one claim in new drafts, if the project has no choice of its own, see drafting/strongest.py
+    updates: str = "ask"  # for new versions of the app: "ask", "auto" or "off", see updates.py
     contact_email: str = ""  # optional, sent only to Crossref, which then answers faster
 
     @classmethod

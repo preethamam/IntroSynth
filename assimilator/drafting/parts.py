@@ -9,7 +9,7 @@ import re
 
 from .check import cited, clean, plain
 from .original import places
-from .prompts import RULES
+from .prompts import CITATIONS, RULES
 from .style import apart
 
 TRIES = 3  # for each part
@@ -32,7 +32,6 @@ SORT = """You sort the collected papers of a researcher into the themes of a pla
 
 _OLD = next(line for line in RULES.splitlines() if line.startswith("- State contributions"))
 PART = RULES.replace(_OLD, """- You write one part of the introduction at a time. Mention the researcher's own contributions only in the part whose task is the contributions.
-- Give each claim the one to three works that support it best. Do not pile up citations behind a general sentence.
 - Paper names in the request, such as Paper I, are the researcher's own earlier work. Never credit them to a work from the list.""")
 
 TEXT = {"type": "string"}
@@ -77,7 +76,7 @@ def plan(material, request, ask):
     return parts, f"{found['subject']}\n{found['wishes']}".strip()
 
 
-def _task(material, request, subject, parts, number, done, words, style=""):
+def _task(material, request, subject, parts, number, done, words, style="", citations="auto"):
     title, focus, works, share = parts[number]
     last, length = title in (GAP, CONTRIBUTIONS), round(words * share)
     others = "\n".join(f"- {part[0]}" for at, part in enumerate(parts) if at != number)
@@ -87,6 +86,7 @@ def _task(material, request, subject, parts, number, done, words, style=""):
         f"# Your task\n\nWrite only the part \"{title}\". {focus}", f"These subjects have parts of their own, so leave them out:\n{others}",
         f"Length: at most {length} words, in {size}. The reader knows the text that is written so far: go on from it, and say nothing a second time, also not in other words. If there is nothing new to say, stop earlier. No heading and no summary.", *([style] if style else [])])
     if not last:
+        text += f"\n\n{CITATIONS[citations]}"
         text += " Every sentence about earlier work, a method or a finding needs its citation; leave out what you cannot support."
         if number:
             text += f" Use each of these collected papers with its own ID for its own work, where it fits: {', '.join(f'[W{work}]' for work in works)}."
@@ -112,18 +112,18 @@ def without(text, repeated):
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def write_parts(material, request, words, ask, alike, on_text):
+def write_parts(material, request, words, ask, alike, on_text, citations="auto"):
     """The text of one draft.
 
     ask: gets the rules, the task, the form of the answer or None, and the planned words, and gives the answer. It raises an error to end the draft.
-    alike: a table of how much sentences say the same, or None if that can't be measured. on_text: gets the text so far.
+    alike: a table of how much sentences say the same, or None if that can't be measured. on_text: gets the text so far. citations: a key of CITATIONS.
     """
     request, style = apart(request)  # the plan needs no style, and each part gets it whole
     request, known = f"# The researcher's request\n\n{request.strip() or 'Write an introduction on the common subject of these papers.'}", set(cited(material.list))
     parts, subject = plan(material, request, ask)
     done = ""
     for number, part in enumerate(parts):
-        task, length = _task(material, request, subject, parts, number, done, words, style)
+        task, length = _task(material, request, subject, parts, number, done, words, style, citations)
         best = None
         for _ in range(TRIES):
             answer = ask(PART, task, None, length)

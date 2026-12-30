@@ -28,6 +28,9 @@ class Fake:
     def compare(self, sentences):
         return [(0.7 if "swapped" in sentence else 0.1, 0, ["swapped", "one"]) for sentence in sentences] if self.works else None
 
+    def likeness(self, claims, others):
+        return None
+
     def close(self):
         self.closed = True
 
