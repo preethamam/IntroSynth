@@ -2,13 +2,13 @@
 
 > **Citation-grounded introduction synthesis using SBERT and OpenAI/Anthropic API**
 
-## A tool for thinking, not a replacement for it
-
-IntroSynth was designed for brainstorming and developing ideas. **It was not designed for plagiarism, and must not be used for it.**
-
-It helps you see what your papers say together, find connections, and get past the empty page. What it writes is a starting point, not a finished introduction.
-
-The important work stays yours: choosing and reading the papers, judging the evidence, finding the gap, and deciding what your research contributes. Check every sentence and citation, write the final text in your own voice, and follow the rules of your university or journal on the use of AI. You are responsible for what you submit.
+> ### A tool for thinking, not a replacement for it
+>
+> IntroSynth was designed for brainstorming and developing ideas. **It was not designed for plagiarism, and must not be used for it.**
+>
+> It helps you see what your papers say together, find connections, and get past the empty page. What it writes is a starting point, not a finished introduction.
+>
+> The important work stays yours: choosing and reading the papers, judging the evidence, finding the gap, and deciding what your research contributes. Check every sentence and citation, write the final text in your own voice, and follow the rules of your university or journal on the use of AI. You are responsible for what you submit.
 
 ---
 
