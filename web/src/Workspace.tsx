@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ask, type Category, type DraftList, type Job, type Mode, type Project, type System, useData } from "./api";
 import { Divider } from "./Divider";
 import { DraftPage } from "./DraftPage";
@@ -8,7 +8,7 @@ import { PapersPanel } from "./PapersPanel";
 import { ProjectMenu } from "./ProjectMenu";
 import { barOf, Overview } from "./ProjectPage";
 import { Review } from "./Review";
-import { recall, remember } from "./view";
+import { recall, remember, sorted } from "./view";
 
 export type Layout = "both" | "text" | "pdf";
 const LAYOUTS: [Layout, string, IconName][] = [["pdf", "Show only the PDF", "pdf"], ["both", "Show the PDF and the text", "both"], ["text", "Show only the text", "text"]];
@@ -25,14 +25,20 @@ interface Props {
 /** An open project: a bar at the top, the papers on the left, and the overview or a paper beside them. */
 export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
   const [paper, draft] = tab === "drafts" ? [undefined, item] : [item, undefined];
-  const { data: project, error, refresh } = useData<Project>(`projects/${id}`);
+  const { data, error, refresh } = useData<Project>(`projects/${id}`);
+  const project = useMemo(() => data && { ...data, papers: sorted(data.papers) }, [data]); // the same order everywhere
   const { data: list, refresh: refreshDrafts } = useData<DraftList>(`projects/${id}/drafts`);
-  const writing = list?.busy || list?.drafts.some((one) => one.checking);
+  const writing = list?.busy || list?.drafts.some((one) => one.checking || one.helping);
   useEffect(() => {
     if (!writing) return;
     const timer = setInterval(refreshDrafts, 1500);
     return () => clearInterval(timer);
   }, [writing, refreshDrafts]);
+  // The newest draft gets its wordings before the user opens it; DraftView does the same for the one that is open
+  const newest = draft === undefined && !list?.busy ? list?.drafts.find((one) => one.state === "done" && one.words > 0 && !one.checking && !one.helping)?.id : undefined;
+  useEffect(() => {
+    if (newest) ask<{ started: boolean }>(`projects/${id}/drafts/${newest}/fill`, "POST").then(({ started }) => { if (started) void refreshDrafts(); }, () => {});
+  }, [id, newest, refreshDrafts]);
   const { data: system, refresh: refreshSystem } = useData<System>("system");
   const installing = system?.setup.active;
   useEffect(() => {

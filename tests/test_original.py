@@ -6,8 +6,8 @@ import pytest
 from assimilator.drafting.closeness import Closeness, in_any_order, in_order
 from assimilator.drafting.local import MODELS, PREFIX, is_small
 from assimilator.drafting.material import Material, Source, collect
-from assimilator.drafting.original import NAMING, ROUNDS_HERE, Case, acceptable, make_original, places
-from assimilator.drafting.prompts import read_rewritten, rewrite_messages, same_messages
+from assimilator.drafting.original import ROUNDS_HERE, Case, acceptable, make_original, places, subject_of
+from assimilator.drafting.prompts import REWRITE, WORDINGS, read_rewritten, rewrite_messages, same_messages
 from assimilator.drafting.runs import DraftRuns
 from assimilator.drafting.support import read_same, same_form
 from assimilator.settings import Settings
@@ -154,13 +154,13 @@ def test_own_work_and_special_cases_stay_what_they_are():
     assert acceptable("It needs much data.", "It is particularly hungry for data.")
 
 
-def test_terms_that_keep_a_sentence_too_close_must_be_described():
+def test_a_rewritten_sentence_is_direct_and_keeps_its_terms():
+    old = "Manual labels also tend to be wider than the cracks they describe."
+    assert acceptable("Annotators also tend to label cracks wider than they are.", old)
+    assert not acceptable("It is also observed that the manual labels for cracks tend to be broader than the actual cracks they represent.", old)
     asked = check("A swapped one [W1].", *[{0: "Still a swapped one [W1]."}] * ROUNDS_HERE, words=None)[2]
-    assert [case.describe for case, in asked] == [""] * NAMING + ["swapped, one"] * (ROUNDS_HERE - NAMING)
-    assert check("A swapped one [W1].", {0: "Still a swapped one [W1]."}, {})[2][1][0].describe == "swapped, one"  # an online model has only two rounds
-    assert check("A swapped one [W1].", {0: "Another work [W2]."}, {})[2][1][0].describe == ""  # it failed for another reason
-    said = [rewrite_messages([case])[1]["content"] for case in (asked[0][0], asked[-1][0])]
-    assert "do not name" not in said[0] and "Words that match" not in said[0] and "do not name" in said[1] and said[1].endswith(": swapped, one")
+    assert len(asked) == ROUNDS_HERE and all("ordinary words" not in rewrite_messages(chosen)[1]["content"] for chosen in asked)
+    assert all("standard name" in rules and "Be direct" in rules for rules in (REWRITE, WORDINGS))
 
 
 def test_words_in_the_same_order_and_in_any_order():
@@ -220,8 +220,8 @@ def test_an_unknown_cost_of_rewriting_is_not_hidden(project):  # noqa: F811
 
 
 def test_a_run_does_not_take_a_sentence_that_says_something_else(project):  # noqa: F811
-    draft, asked = go(project, [("A swapped one [W1].", 0.1), ("1: A new one [W1].", 0.02), (NO, 0.01), ("1: Nothing new", 0.02)])
-    assert (draft["text"], draft["state"], draft["problems"][0]["code"], len(asked)) == ("A swapped one [W1].", "done", "close", 4)
+    draft, asked = go(project, [("A swapped one [W1].", 0.1), ("1: A new one [W1].", 0.02), (NO, 0.01), ("1: Nothing new", 0.02), ("No wordings", 0.02)])
+    assert (draft["text"], draft["state"], draft["problems"][0]["code"], len(asked)) == ("A swapped one [W1].", "done", "close", 5)
 
 
 @pytest.mark.parametrize("small, back, taken", [(True, NO, False), (True, YES, True), (False, NO, True)])
@@ -254,3 +254,13 @@ def test_a_small_model_compares_the_two_sentences_also_the_other_way_round(proje
 
 def test_only_known_small_models_get_the_second_look():
     assert [is_small(PREFIX + model.id) for model in MODELS] == [model.parts for model in MODELS] and not is_small("online/one")
+
+
+def test_a_rewritten_sentence_keeps_the_standard_terms():
+    subject = subject_of("Cracks harm roads. The crack grows, and cracking is seen with these images. " * 20 + "With that and with those, which were found with them. " * 40)
+    assert "crack" in subject and not {"with", "that", "thos"} & set(subject)
+    old = "Generative adversarial networks (GANs) [W22] have been applied widely to crack imagery."
+    assert acceptable("Many studies apply GANs [W22] to crack images.", old, ["crack"]) and acceptable("Many studies apply generative adversarial networks [W22] to cracks.", old, ["crack"])
+    assert not acceptable("Two-network generative models [W22] serve many crack studies.", old, ["crack"]) and not acceptable("GANs [W22] see wide use in fissure photography.", old, ["crack"])
+    assert not acceptable("It is new [].", "It is novel.")
+    assert subject_of("") == [] and subject_of("Crack.") == []

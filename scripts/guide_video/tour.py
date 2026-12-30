@@ -20,7 +20,7 @@ SAY = {
     "local": "Or choose a model on this computer. It is free and sends nothing over the internet, but it needs a good graphics card. We take the small one, Gemma.",
     "write": "Press Write. After the writing, the app checks every citation against your papers. Sentences that are too close to a source are written anew.",
     "waiting": "This takes a few minutes, so we skip the waiting again.",
-    "draft": "Here is the draft. Models make mistakes, so always check it. At the top, the app lists what you should look at.",
+    "draft": "Here is the draft. Models make mistakes, so always check it. Issues, above the text, lists what you should look at.",
     "source": "Click a citation in the draft, and the app shows what your papers say about that work, with the PDF beside it.",
     "change": "Do you want something to be different? Use the box below the draft. To change only a part, select it with the mouse, and say what you want.",
     "changing": "The app makes a new version, and keeps the old one.",
@@ -134,7 +134,7 @@ def tour(on, folder):
             on.finished()
     with on.say("draft"):
         on.wait(3)
-        on.move(page.locator(".problems, .scroll h1").last)
+        on.move(page.locator(".tools button", has_text="Issues").or_(page.locator(".scroll h1")).first)
     with on.say("source"):
         cite = page.locator(".scroll article .cite:not([data-tip*='Sample Paper'])").first  # a work that the papers cite, not one of them
         on.scroll(cite)

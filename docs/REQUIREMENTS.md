@@ -54,12 +54,13 @@ v2 must fix three problems in v1:
 These rules apply to every draft and every version of it, whether an online model or the offline mode wrote it. No other requirement, setting or prompt can weaken them.
 
 - **Original sentences.** Every sentence is newly written from an understanding of several papers. Never copy a sentence or a passage from a source, and never only swap words or change their order (patchwriting). Names, fixed technical terms and formulas may stay as they are.
+- **Direct and formal.** A sentence that is written anew names who or what acts, prefers the active voice, is about as long as the old one and keeps the standard terms, such as "generative adversarial networks" or "crack". A detour is not a better sentence. If no good wording is far enough from the source, show the sentence to the user instead.
 - **Free of plagiarism.** Ideas, findings and numbers from a source always carry its citation. New wording alone is not enough.
 - **Right citations.** Each citation points to a work that supports the sentence. Never invent a work, and never cite on a guess.
 - **Checked, not assumed.** Compare every draft with all introductions of the project, for copied passages and for sentences that stay too close to a source. Rewrite such passages and check them again. Show the user what is left; never hide it.
 - **Tested before release.** A way of writing drafts is offered only after a test on real papers shows no copied passages and correct citations.
 - **Honest.** The app can compare only with the texts that it has. Tell the user this, and recommend a plagiarism check of the final text by their university or journal.
-- **A tool for thinking, not for plagiarism.** The README of version 2.0.0 must say, near its top, that IntroSynth was designed for brainstorming and developing ideas, not for plagiarism, and that it does not replace the thinking of the author. The app must say the same.
+- **A tool for thinking, not for plagiarism.** The README of version 2.0.0 must say, near its top, that IntroSynth was designed for brainstorming and developing ideas, not for plagiarism, and that it does not replace the thinking of the author. The app supports this by useful features, such as fields for the user's own ideas and questions to think about. It does not lecture: texts that tell users how to behave put them off.
 
 ### Extraction
 

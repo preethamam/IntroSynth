@@ -95,8 +95,12 @@ How to use it: [APP.md](APP.md)
 - [X] **Very important:** find sentences that copy a source or stay too close to it, have them rewritten and check again
 - [X] **Very important:** test the rewriting with real models (14 introductions: 77 of about 820 sentences were too close to a source, 21 after the rewriting; all citations and numbers kept)
 - [ ] **Very important:** get the sentences that are still too close down to as near to none as possible
-  - [X] With the models on this computer: several proposals for each sentence, the reason for each refusal, terms said in ordinary words where they alone keep a sentence too close, and a check that the meaning, the numbers and the place of every citation stay. Of 97 close sentences from the 14 introductions, 11 are left with Gemma 4 E4B and 4 with Qwen3.8 27B. Read by hand, about 7 of the rewritten sentences of each model still changed a detail, so the app shows the old wording below each
-  - [ ] Test the same with an online model (paid)
+  - [X] With the models on this computer: several proposals for each sentence, the reason for each refusal, and a check that the meaning, the numbers and the place of every citation stay. Of 97 close sentences from the 14 introductions, 11 are left with Gemma 4 E4B and 4 with Qwen3.8 27B. Read by hand, about 7 of the rewritten sentences of each model still changed a detail, so the app shows the old wording below each
+  - [X] Test the same with an online model (paid): Claude Opus 5.6 left 1 of 20 sentences, for US$ 0.16
+  - [X] Colour the sentences that are still too close, from yellow to red, and offer other wordings in several tones
+  - [X] Compare 52 new sentences by three models with the old ones by hand. 25 were accepted. Most of the others were roundabout or had lost a standard term
+  - [X] Make new sentences direct, formal and brief, and keep the standard terms. This leaves more sentences too close, because fewer wordings are allowed: 31 of the 97 with Gemma 4 E4B, and 5 of the 20 reviewed ones with Qwen3.8 27B
+  - [ ] Test the new rules with an online model (paid)
 - [X] Write drafts offline and free, with a model on this computer instead of an online one
   - [X] Compare free models. The encoder-decoder models for long texts (LED, LongT5, PRIMERA) copied sentences and cited nothing, so they are out. Of eight open language models, only Qwen3.8 27B was good enough: with 15 and 66 papers, 37 of 45 checked citations right, 4 partly, 4 wrong, and no copied sentence left
   - [X] A model for ordinary computers, with less than 16 GB of graphics memory: Gemma 4 E4B, about 5 GB. It writes part by part, each part with a fixed task and from only the papers it needs, and a part that repeats earlier text is written again. After the citation check, 37 of 46 citations from two sets of papers were right, 7 partly and 2 wrong; the app had pointed out both wrong ones
@@ -120,5 +124,5 @@ How to use it: [APP.md](APP.md)
 - [ ] Test accuracy on at least 100 papers (target: 98%)
 - [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](APP.md#make-the-video-again))
 - [X] **Most important for the README:** say near the top that IntroSynth is for brainstorming ideas, not for plagiarism, and does not replace human thinking ([requirement](REQUIREMENTS.md#most-important-original-text-and-right-citations))
-- [ ] Say the same in the app, before the release
+- [X] Support the user's own thinking in the app by useful features, not by reminders: fields for the gap and the main argument, questions to think about, and a list of what is still open at the export
 - [ ] Release `v2.0.0`

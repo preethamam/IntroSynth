@@ -191,6 +191,12 @@ def all_gpus():
     return [{"number": int(number), "name": name.strip()} for number, name in _ask_nvidia("name")]
 
 
+def busy_gpus():
+    """How much every NVIDIA GPU has to do now: [{"number", "load" in percent, "used" and "memory" in MB}]."""
+    rows = [(number, [value.strip() for value in values.split(",")]) for number, values in _ask_nvidia("utilization.gpu,memory.used,memory.total")]
+    return [{"number": int(number), **dict(zip(("load", "used", "memory"), map(int, values)))} for number, values in rows if len(values) == 3 and all(value.isdigit() for value in values)]
+
+
 def free_gpus():
     """One entry per worker that fits: the number of an NVIDIA GPU. A GPU with room for two workers is listed twice."""
     free = {int(number): int(memory) for number, memory in _ask_nvidia("memory.free") if memory.strip().isdigit()}

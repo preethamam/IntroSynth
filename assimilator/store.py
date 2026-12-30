@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS lookups (  -- answers of online services
     answer TEXT NOT NULL
 );
 """
-VERSION = 7
+VERSION = 8
 SAME_SENTENCE = 0.7  # a sentence that the user has corrected is still the same one
 
 
@@ -147,6 +147,8 @@ class Project:
             self._db.execute("ALTER TABLE drafts ADD COLUMN planned REAL NOT NULL DEFAULT 0")  # the estimated cost, for a change whose cost is not known
         if version < 7:
             self._db.execute("ALTER TABLE drafts ADD COLUMN edited INTEGER NOT NULL DEFAULT 0")  # when the user edited this version by hand, or 0
+        if version < 8:
+            self._db.execute("ALTER TABLE drafts ADD COLUMN questions TEXT NOT NULL DEFAULT '[]'")  # JSON: questions about the draft for the user to think about
         self._db.execute(f"PRAGMA user_version = {VERSION}")
 
     def save(self, result):
@@ -365,7 +367,7 @@ class Project:
         family = parent["family"]
         with self._lock, self._db:
             version = 1 + self._db.execute("SELECT MAX(version) FROM drafts WHERE COALESCE(family, id) = ?", (family,)).fetchone()[0]
-            row = {**values, "prompt": parent["prompt"], "length": parent["length"], "created": int(time.time()), "family": family, "version": version, "parent": parent["id"], "planned": planned}
+            row = {**values, "prompt": parent["prompt"], "length": parent["length"], "created": int(time.time()), "family": family, "version": version, "parent": parent["id"], "planned": planned, "questions": json.dumps(parent["questions"], ensure_ascii=False)}
             return self._db.execute(f"INSERT INTO drafts ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values())).lastrowid
 
     def spent_on_changes(self, family):
@@ -373,16 +375,26 @@ class Project:
         with self._lock:
             return self._spent(family)
 
+    def add_cost(self, draft_id, cost):
+        """What help with a finished draft has cost. For a first version, it is also counted as a change."""
+        with self._lock, self._db:
+            self._db.execute("UPDATE drafts SET cost = cost + ? WHERE id = ?", (cost, draft_id))
+            row = self._db.execute("SELECT family FROM drafts WHERE id = ?", (draft_id,)).fetchone()
+            if row and not row["family"]:
+                name = f"changes:{draft_id}"
+                gone = self._db.execute("SELECT value FROM info WHERE key = ?", (name,)).fetchone()
+                self._db.execute("INSERT OR REPLACE INTO info VALUES (?, ?)", (name, str(cost + (float(gone[0]) if gone else 0.0))))
+
     def _spent(self, family):
         kept = self._db.execute("SELECT COALESCE(SUM(COALESCE(cost, planned)), 0) FROM drafts WHERE family = ?", (family,)).fetchone()[0]
         gone = self._db.execute("SELECT value FROM info WHERE key = ?", (f"changes:{family}",)).fetchone()
         return kept + (float(gone[0]) if gone else 0.0)
 
     def save_draft(self, draft_id, **changes):
-        for name in ("works", "problems"):
+        for name in ("works", "problems", "questions"):
             if name in changes:
                 changes[name] = json.dumps(changes[name], ensure_ascii=False)
-        assert set(changes) <= {"text", "state", "error", "cost", "works", "problems", "edited"}
+        assert set(changes) <= {"text", "state", "error", "cost", "works", "problems", "questions", "edited"}
         with self._lock, self._db:
             self._db.execute(f"UPDATE drafts SET {', '.join(f'{name} = ?' for name in changes)} WHERE id = ?", (*changes.values(), draft_id))
 
@@ -390,7 +402,7 @@ class Project:
         """All drafts, the newest first."""
         with self._lock:
             rows = map(dict, self._db.execute("SELECT * FROM drafts ORDER BY id DESC").fetchall())
-        return [{**row, "family": row["family"] or row["id"], "works": json.loads(row["works"]), "problems": json.loads(row["problems"])} for row in rows]
+        return [{**row, "family": row["family"] or row["id"], "works": json.loads(row["works"]), "problems": json.loads(row["problems"]), "questions": json.loads(row["questions"])} for row in rows]
 
     def draft(self, draft_id):
         return next((draft for draft in self.drafts() if draft["id"] == draft_id), None)

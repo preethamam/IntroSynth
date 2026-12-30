@@ -119,6 +119,8 @@ export interface DraftRow {
   problems: number;
   words: number;
   checking: boolean; // written, and now compared with the papers
+  helping: "" | "wordings" | "questions"; // what a model is looking for in this finished draft
+  help_failed: string; // why it found nothing the last time
   edited: number; // when the user edited this version by hand, in seconds since 1970; 0: a model wrote it
 }
 
@@ -135,6 +137,27 @@ export interface Box {
   works: number[]; // in the order of their numbers
 }
 
+/** Another way to say a sentence that is too close to a paper */
+export interface Wording {
+  tone: "neutral" | "formal" | "friendly" | "plain" | "before";
+  text: string; // cites works by ID
+  level: number; // how close it is: 0 no longer, 1 a little, 2 close, 3 very close
+}
+
+export interface Problem {
+  code: string;
+  message: string;
+  text: string; // the sentence without its citations, or empty
+  level?: number | null; // null: not about closeness
+  sentence?: number | null; // its number in the text
+  wordings?: Wording[]; // missing: nobody has looked for them yet
+  checking?: Partial<Record<Wording["tone"], string>>; // wordings whose meaning is still being compared
+  asked?: Partial<Record<Wording["tone"], "close" | "meaning">>; // why a tone is missing although a model has looked for it
+  before?: string;
+  source?: { paper: number; title: string; text: string };
+  works?: { work: number; verdict: "partly" | "no"; reason: string }[];
+}
+
 /** A citation in a draft: one work and the sentence that cites it */
 export interface Cited {
   at: number; // where its brackets begin in the text
@@ -145,7 +168,7 @@ export interface Cited {
   fits: boolean | null; // as marked by the user; null: not checked yet
 }
 
-export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking"> {
+export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking" | "helping" | "help_failed"> {
   prompt: string;
   length: number;
   part: string; // the selected text that was changed; empty: the whole draft
@@ -154,7 +177,8 @@ export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking">
   citations: Cited[]; // empty while it is being written
   text: string; // cites works by ID, such as [W12, W40]
   works: Record<string, Work>;
-  problems: { code: string; message: string; text: string; before?: string; source?: { paper: number; title: string; text: string }; works?: { work: number; verdict: "partly" | "no"; reason: string }[] }[];
+  problems: Problem[];
+  questions: string[]; // about the draft, for the user to think about
 }
 
 export interface Job {
@@ -193,6 +217,16 @@ export interface System {
     parts: { name: string; title: string; state: "working" | "ready" | "failed"; message: string; error: string }[];
   };
   preferences: Preferences;
+}
+
+/** For the status bar */
+export interface Computer {
+  cpu: number; // percent
+  threads: number;
+  memory: number; // MB
+  memory_used: number;
+  gpus: { number: number; load: number; used: number; memory: number }[];
+  drafts: { project: string; stopping: boolean; doing: "writing" | "checking" | "wordings" | "questions"; words: number; seconds: number } | null;
 }
 
 /** Ask the Python side. An error carries a message that can be shown to the user. */

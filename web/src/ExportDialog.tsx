@@ -18,7 +18,7 @@ const KINDS: [Kind, string, string][] = [
 ];
 
 /** Saves a version of a draft as a file for Word or LaTeX. */
-export function ExportDialog({ project, draft, toCheck, unchecked, close }: { project: Project; draft: Draft; toCheck: number; unchecked: number; close: () => void }) {
+export function ExportDialog({ project, draft, toCheck, tooClose, unchecked, citations, close }: { project: Project; draft: Draft; toCheck: number; tooClose: number; unchecked: number; citations: number; close: () => void }) {
   const [kind, setKind] = useState<Kind>(recall<Kind>("export:kind") ?? "word");
   const [folder, setFolder] = useState(recall<string>("export:folder") ?? project.folder);
   const [name, setName] = useState(`${project.name} introduction`);
@@ -52,6 +52,12 @@ export function ExportDialog({ project, draft, toCheck, unchecked, close }: { pr
     });
   };
 
+  const open = [
+    unchecked > 0 && `${unchecked} of ${citations} citations not reviewed`,
+    tooClose > 0 && `${tooClose === 1 ? "1 sentence" : `${tooClose} sentences`} close to one of your papers, coloured in the text`,
+    toCheck > 0 && `${toCheck === 1 ? "1 other point" : `${toCheck} other points`} in the list Issues`,
+  ].filter((one) => one !== false);
+
   return (
     <dialog className="export" aria-label="Export this version" ref={(box) => { if (box && !box.open) box.showModal(); }} onCancel={(event) => { if (event.target !== event.currentTarget) return; event.preventDefault(); close(); }}>
       {saved ? (
@@ -76,8 +82,13 @@ export function ExportDialog({ project, draft, toCheck, unchecked, close }: { pr
         <form onSubmit={save}>
           <h2>Export this version</h2>
           <p className="quiet">The file has the text of draft {draft.family}, version {draft.version}, and all works that it cites in the IEEE style. The draft in the app stays.</p>
-          {toCheck > 0 && <p className="notice warn">This version still has {toCheck === 1 ? "1 point" : `${toCheck} points`} to check. You find {toCheck === 1 ? "it" : "them"} above its text.</p>}
-          {unchecked > 0 && <p className="notice warn">You have not checked {unchecked === 1 ? "1 citation" : `${unchecked} citations`} yet. To do it, press Cancel, then Review citations.</p>}
+          {open.length > 0 && (
+            <div className="notice open-points">
+              <strong>Still open in this version</strong>
+              <ul>{open.map((one) => <li key={one}>{one}</li>)}</ul>
+              <p className="quiet">You can export now and come back to these later.</p>
+            </div>
+          )}
           <fieldset>
             <legend>File for</legend>
             {KINDS.map(([value, label, about]) => (

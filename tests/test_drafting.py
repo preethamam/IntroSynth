@@ -116,7 +116,7 @@ def test_estimate():
     assert result["cost"] == pytest.approx(3 * (0.0175 + 0.0374))
     assert estimate({**model, "thinks": True}, Material("x" * 32_000, "", 2, 5), "", 3, 1000)["cost"] > result["cost"]
     checked = estimate({**model, "checker": ""}, Material("x" * 32_000, "", 2, 5), "", 3, 1000)  # by the online model
-    assert checked["cost"] > result["cost"] and checked["fits"] and {part["name"] for part in checked["parts"]} - {part["name"] for part in result["parts"]} == {"evidence", "checking"}
+    assert checked["cost"] > result["cost"] and checked["fits"] and {part["name"] for part in checked["parts"]} - {part["name"] for part in result["parts"]} == {"evidence", "checking", "ideas", "wordings"}
     assert not estimate(model, Material("x" * 400_000, "", 2, 5), "", 1, 1000)["fits"]
 
 

@@ -7,10 +7,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .. import export
-from ..drafting import edit, local, openrouter
+from ..drafting import edit, ideas, local, openrouter
 from ..drafting.check import cited, plain
 from ..drafting.compare import compare
-from ..drafting.estimate import rank
+from ..drafting.estimate import help_cost, rank
 from ..drafting.follow import Change, most_given, span_of
 from ..drafting.material import collect
 from ..drafting.openrouter import Models, OpenRouterError
@@ -29,6 +29,7 @@ class DraftOptions(BaseModel):
     prompt: str = Field(max_length=50_000)
     drafts: int = Field(3, ge=1, le=5)
     words: int = Field(2000, ge=300, le=6000)
+    questions: bool = False  # the model also asks questions about the draft for the user to think about
 
 
 class EstimateOptions(DraftOptions):
@@ -54,6 +55,18 @@ class NewChange(ChangeOptions):
     request: str = Field(max_length=5000, pattern=r"\S")
     model: str = Field(max_length=200)
     cost: float = Field(ge=0)
+
+
+class Help(BaseModel):
+    what: Literal["wordings", "questions"]
+    claim: str | None = Field(None, max_length=50_000)  # wordings only for this sentence, given without its citations
+    model: str = Field(max_length=200)
+    cost: float = Field(ge=0)
+
+
+class Wording(BaseModel):
+    claim: str = Field(max_length=50_000)  # the sentence without its citations
+    text: str = Field(max_length=50_000)  # the wording, as the draft was given to the page
 
 
 class Edited(BaseModel):
@@ -82,7 +95,7 @@ def key_state():
     return {"saved": bool(key), "ending": key[-4:]}
 
 
-def draft_routes(project_of, summary, runs, downloads, models=None):
+def draft_routes(project_of, summary, runs, downloads, models=None, reading=lambda: False):
     routes, models, exported = APIRouter(prefix="/api"), models or Models(), []
 
     def or_message(work, *args):
@@ -117,7 +130,7 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
         offer, limit = local.offer(settings) if options.where == "local" else online(settings), settings.draft_limit
         found = summary(project_id)
         material = usable(project, found)
-        rows = rank(offer, material, options.prompt, options.drafts, options.words, limit)
+        rows = rank(offer, material, options.prompt, options.drafts, options.words, limit, questions=options.questions)
         return {"models": rows, "papers": material.papers, "works": material.works, "to_review": found["counts"]["review"], "limit": limit}
 
     def chosen(name, material, settings):
@@ -149,18 +162,20 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
         project, settings = project_of(project_id), Settings.load()
         limit, material = settings.draft_limit, usable(project, summary(project_id))
         model, key = chosen(options.model, material, settings)
-        check_cost(rank([model], material, options.prompt, options.drafts, options.words, limit)[0], options, limit, f"This would cost more than your limit of US$ {limit:.2f} per run.")
+        check_cost(rank([model], material, options.prompt, options.drafts, options.words, limit, questions=options.questions)[0], options, limit, f"This would cost more than your limit of US$ {limit:.2f} per run.")
         try:
-            return {"ids": runs.start(project_id, project, material, model, options.model_dump(include={"prompt", "drafts", "words"}), key, limit)}
+            return {"ids": runs.start(project_id, project, material, model, options.model_dump(include={"prompt", "drafts", "words", "questions"}), key, limit)}
         except Busy:
             raise HTTPException(409, "Other drafts are being written. Wait until they are finished, or stop them.") from None
 
     @routes.get("/projects/{project_id}/drafts")
     def list_drafts(project_id: str):
-        state, comparing = runs.state() if runs.active(project_id) else {}, runs.comparing(project_id)
-        rows = [{**{name: draft[name] for name in ("id", "family", "version", "parent", "change", "model_name", "created", "state", "error", "cost", "edited")}, "problems": len(draft["problems"]), "checking": draft["id"] in state.get("checking", ()) or draft["id"] in comparing,
+        last = runs.state()
+        failed = last.get("failed", {}) if last.get("project") == project_id else {}
+        state, comparing = last if runs.active(project_id) else {}, runs.comparing(project_id)
+        rows = [{**{name: draft[name] for name in ("id", "family", "version", "parent", "change", "model_name", "created", "state", "error", "cost", "edited")}, "problems": sum(problem["code"] != "chosen" for problem in draft["problems"]), "helping": state.get("helping", {}).get(draft["id"], ""), "help_failed": failed.get(draft["id"], ""), "checking": draft["id"] in state.get("checking", ()) or draft["id"] in comparing,
                  "words": state.get("words", {}).get(draft["id"], 0) if draft["state"] == "writing" else count_words(draft["text"])} for draft in project_of(project_id).drafts()]
-        return {"drafts": rows, "active": bool(state), "stopping": state.get("stopping", False), "busy": runs.active()}
+        return {"drafts": rows, "active": bool(state) and not runs.unasked(), "stopping": state.get("stopping", False), "busy": runs.active() and not runs.unasked()}
 
     def draft_of(project_id, draft_id):
         draft = project_of(project_id).draft(draft_id)
@@ -174,7 +189,9 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
         text, works = edit.to_box(draft["text"])
         shown = {"box": {"text": text, "works": works}, "sentences": [], "citations": []}
         if draft["state"] != "writing":
-            marks = project_of(project_id).marks(draft["family"])
+            marks, checking = project_of(project_id).marks(draft["family"]), runs.previews(project_id, draft_id)
+            shown["problems"] = [{**problem, "checking": checking.get(problem["text"], {}), "level": ideas.level(problem["code"], problem.get("score")), "sentence": (ideas.sentence_of(draft["text"], problem["text"]) or [None])[0],
+                                  **({"wordings": [{**one, "level": ideas.level(one["code"], one["score"]) or 0} for one in problem["wordings"]]} if "wordings" in problem else {})} for problem in draft["problems"]]
             shown["sentences"] = [[_in_browser(draft["text"], place) for place in span] for span in places(draft["text"])]
             shown["citations"] = [{**one, "at": _in_browser(draft["text"], one["at"]), "fits": marks.get((one["work"], one["claim"]))} for one in citations_of(draft["text"])]
         return {**draft, **shown}
@@ -264,17 +281,93 @@ def draft_routes(project_of, summary, runs, downloads, models=None):
             raise HTTPException(400, str(error)) from None
         if text == draft["text"]:
             return {"id": draft_id}
-        here = draft["edited"] and not any(one["parent"] == draft_id for one in versions)
+        here = in_place(draft, versions)
         before = next((one for one in versions if here and one["id"] == draft["parent"]), draft)  # so that all sentences by the user are compared again
         change = Change(before["text"], "", problems=before["problems"])
         works = {**project.some_works(cited(text)), **{int(work): shown for work, shown in draft["works"].items() if int(work) in cited(text)}}
-        problems = edit.problems_of(change, text, known, material, edit.OnlyEqualWords())
+        problems = ideas.keep_wordings(edit.problems_of(change, text, known, material, edit.OnlyEqualWords()), draft["problems"], text)
         if not here:
             draft_id = project.add_change(draft, 0.0, change="", part="", model=draft["model"], model_name=draft["model_name"])
         project.save_draft(draft_id, text=text, works=works, problems=[*problems, edit.UNFINISHED], state="done", cost=0.0, edited=int(time()))
-        runs.edited(project_id, project, draft_id, change, known, material)
+        runs.edited(project_id, project, draft_id, change, known, material, draft["problems"])
         project.touch()
         return {"id": draft_id}
+
+    def in_place(draft, versions):
+        """Whether an edit goes into this version: the user made it too, and nothing was made from it."""
+        return draft["edited"] and not any(one["parent"] == draft["id"] for one in versions)
+
+    @routes.put("/projects/{project_id}/drafts/{draft_id}/wording")
+    def choose_wording(project_id: str, draft_id: int, new: Wording):
+        """Puts another wording in place of a sentence, and saves it like an edit by hand."""
+        project, draft = project_of(project_id), finished(draft_of(project_id, draft_id))
+        if draft_id in runs.comparing(project_id):
+            raise HTTPException(409, "The app is still comparing your last changes with your papers. Try again in a moment.")
+        found = ideas.choose(draft["text"], draft["problems"], new.claim, new.text)
+        if found is None:
+            raise HTTPException(409, "This sentence has changed. Open the draft again.")
+        if not in_place(draft, project.drafts()):
+            draft_id = project.add_change(draft, 0.0, change="", part="", model=draft["model"], model_name=draft["model_name"])
+        project.save_draft(draft_id, text=found[0], works=draft["works"], problems=found[1], state="done", cost=0.0 if draft_id != draft["id"] else draft["cost"], edited=int(time()))
+        project.touch()
+        return {"id": draft_id}
+
+    def here_for(draft, settings):
+        """The models on this computer that can help with a draft, the one that wrote it first."""
+        here = [model for model in local.offer(settings) if settings.has_paddle(True) and local.downloaded(local.find(model["id"]), settings) and model["context"] >= local.CHECK_TOKENS]
+        return sorted(here, key=lambda model: model["id"] != draft["model"])
+
+    def helpers_for(draft, what, settings):
+        """[(model, cost)] that can help with a finished draft: one on this computer, and the online model that wrote it."""
+        size, found = len(draft["text"].split()), []
+        found += [(model, 0.0) for model in here_for(draft, settings)[:1]]
+        if not draft["model"].startswith(local.PREFIX) and openrouter.saved_key():
+            found += [(model, help_cost(model, size, what)) for model in online(settings) if model["id"] == draft["model"]]
+        return found
+
+    @routes.get("/projects/{project_id}/drafts/{draft_id}/helpers")
+    def list_helpers(project_id: str, draft_id: int, what: Literal["wordings", "questions"]):
+        """Who can find other wordings or questions, with the cost."""
+        settings, draft = Settings.load(), finished(draft_of(project_id, draft_id))
+        try:
+            found, note = helpers_for(draft, what, settings), ""
+        except HTTPException as error:
+            found, note = [], error.detail
+        return {"models": [{"id": model["id"], "name": model["name"], "cost": cost, "local": bool(model.get("local"))} for model, cost in found], "note": note}
+
+    @routes.post("/projects/{project_id}/drafts/{draft_id}/help")
+    def help_with(project_id: str, draft_id: int, options: Help):
+        """Can cost money, so everything is checked again here."""
+        settings, project, draft = Settings.load(), project_of(project_id), finished(draft_of(project_id, draft_id))
+        material = usable(project, summary(project_id))
+        if draft_id in runs.comparing(project_id):
+            raise HTTPException(409, "The app is still comparing your last changes with your papers. Try again in a moment.")
+        if options.claim and not ideas.wanted_of(draft["text"], draft["problems"], options.claim):
+            raise HTTPException(409, "This sentence has changed. Open the draft again.")
+        model, key = chosen(options.model, material, settings)
+        cost = 0.0 if model.get("local") else help_cost(model, len(draft["text"].split()), options.what)
+        left = max(0.0, settings.change_limit - project.spent_on_changes(draft["family"]))
+        if cost > options.cost * ROUNDING:
+            raise HTTPException(409, "The price has changed. Look at the new cost, then press the button again.")
+        if cost > left:
+            raise HTTPException(409, f"This could cost more than what is left of your limit for the changes of one draft (US$ {left:.2f} of US$ {settings.change_limit:.2f}).")
+        try:
+            runs.help(project_id, project, draft, material, model, options.what, cost, key, left, options.claim)
+        except Busy:
+            raise HTTPException(409, "The app is already working on a draft. Wait until this is finished, or stop it.") from None
+        return {}
+
+    @routes.post("/projects/{project_id}/drafts/{draft_id}/fill")
+    def fill(project_id: str, draft_id: int):
+        """The page asks for this by itself when a draft is open: missing wordings are looked for if that is free. It never costs money."""
+        settings, project, draft = Settings.load(), project_of(project_id), finished(draft_of(project_id, draft_id))
+        model = next(iter(here_for(draft, settings)), None)
+        if model is None or reading() or draft_id in runs.comparing(project_id):
+            return {"started": False}
+        try:
+            return {"started": runs.fill(project_id, project, draft, usable(project, summary(project_id)), model)}
+        except Busy:
+            return {"started": False}
 
     @routes.get("/projects/{project_id}/citable")
     def citable(project_id: str):

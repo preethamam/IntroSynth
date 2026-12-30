@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { type Category, type DraftList, LIST_HINTS, LISTS, type PaperRow, type Project } from "./api";
 import { Icon } from "./Icon";
-import { recall, remember, startRound } from "./view";
+import { recall, remember, startRound, titleOf } from "./view";
+
+const LONG = 20; // from so many papers on, a list has its letters beside it
 
 interface Props {
   project: Project;
@@ -80,6 +82,8 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
         )}
         {(Object.keys(LISTS) as Category[]).map((name) => {
           const rows = found.filter((row) => row.category === name);
+          const letters = rows.map((row) => letterOf(row));
+          const first = [...new Set(letters)];
           const open = !closed.includes(name) || (search !== "" && rows.length > 0);
           return (
             <section key={name}>
@@ -91,7 +95,20 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
                 </button>
               </h2>
               {open && !search && rows.length === 0 && <p className="quiet none">No papers</p>}
-              {open && rows.map((row) => <PaperLink key={row.id} row={row} href={`#/project/${id}/${name}/${row.id}`} current={row.id === paper} unsaved={recall(`draft:${id}/${row.id}`) !== undefined} start={() => startRound(id, name, papers)} />)}
+              {open && rows.length > 0 && (
+                <div className="titles">
+                  <div>
+                    {rows.map((row, i) => <PaperLink key={row.id} row={row} letter={letters[i] !== letters[i - 1] ? `${name}-${letters[i]}` : undefined} href={`#/project/${id}/${name}/${row.id}`} current={row.id === paper} unsaved={recall(`draft:${id}/${row.id}`) !== undefined} start={() => startRound(id, name, papers)} />)}
+                  </div>
+                  {rows.length >= LONG && first.length > 1 && (
+                    <div className="letters" role="group" aria-label={`Letters of the list ${LISTS[name]}`}>
+                      {first.map((letter) => (
+                        <button key={letter} className="plain" data-tip={letter === "#" ? "Go to the titles that begin with a number or a sign" : `Go to the titles that begin with ${letter}`} onClick={() => list.current?.querySelector(`[data-letter="${name}-${letter}"]`)?.scrollIntoView({ block: "start" })}>{letter}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           );
         })}
@@ -101,11 +118,14 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
   );
 }
 
-function PaperLink({ row, href, current, unsaved, start }: { row: PaperRow; href: string; current: boolean; unsaved: boolean; start: () => void }) {
+/** The first letter of the title, without its accent, or # */
+const letterOf = (row: PaperRow) => titleOf(row).normalize("NFD").match(/[\p{L}\p{N}]/u)?.[0].toUpperCase().replace(/[^A-Z]/, "#") ?? "#";
+
+function PaperLink({ row, letter, href, current, unsaved, start }: { row: PaperRow; letter?: string; href: string; current: boolean; unsaved: boolean; start: () => void }) {
   const doubts = row.review === "" ? row.flags.map((flag) => flag.message) : [];
   const facts = [...doubts, row.review === "accepted" && "Checked by you", row.edited === 1 && "Edited", unsaved && "Changes not saved yet"].filter(Boolean);
   return (
-    <a className="paper" href={href} data-tip={[row.title || row.file, ...facts].join("\n")} aria-current={current ? "page" : undefined} onClick={start}>
+    <a className="paper" href={href} data-letter={letter} data-tip={[row.title || row.file, ...facts].join("\n")} aria-current={current ? "page" : undefined} onClick={start}>
       <span className="name">{row.title || row.file}</span>
       {unsaved && <span className="unsaved" aria-label="Changes not saved yet">●</span>}
       {row.review === "accepted" && <Icon name="check" />}

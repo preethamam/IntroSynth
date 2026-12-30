@@ -18,13 +18,16 @@ interface Model {
   best_value: boolean; // no cheaper model is as good
 }
 
-const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source, and comparing their meaning (at most)", evidence: "What your papers say about the cited works, to check the citations (at most)", checking: "Checking and correcting citations (at most)" };
+const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source, and comparing their meaning (at most)", ideas: "The draft again, for other wordings and questions (at most)", wordings: "Other wordings to choose from (at most)", questions: "Questions to think about (at most)", evidence: "What your papers say about the cited works, to check the citations (at most)", checking: "Checking and correcting citations (at most)" };
 
 interface Options {
   where: "online" | "local"; // who writes
   model: string;
   here: string; // the model on this computer
   prompt: string;
+  gap: string; // what the user sees missing in the papers
+  argument: string; // what the text should lead to
+  questions: boolean; // the model also asks questions about each draft
   drafts: number;
   words: number;
 }
@@ -44,6 +47,15 @@ Start with why the subject matters. Group the related work by approach, and comp
 My paper's topic:
 My main contributions:`;
 
+/** What the model gets: the request and the user's own ideas, if there are any. */
+function whole({ prompt, gap, argument }: Options) {
+  const ideas = [
+    gap.trim() && `The research gap that I see. Lead the introduction to it, but do not say that or how my paper closes it, unless I say so myself:\n${gap.trim()}`,
+    argument.trim() && `My main argument. Build the introduction around it, and present it as my view. It is not a result and not a contribution, so do not make up any:\n${argument.trim()}`,
+  ].filter(Boolean);
+  return [prompt.trim(), ...ideas].join("\n\n");
+}
+
 interface Sort {
   by: "name" | "quality" | "cost";
   down: boolean;
@@ -62,7 +74,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   useKeptScroll(`scroll:${id}/drafts`, true, box);
   const here = useLocalModels();
   const { data: key } = useData<{ saved: boolean }>("openrouter/key");
-  const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: PROMPT, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: PROMPT, gap: "", argument: "", questions: true, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [note, setNote] = useState("");
   const [sort, setSort] = useState<Sort>(recall("models:sort") ?? { by: "quality", down: true });
@@ -87,12 +99,13 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
     remember(`draft-options:${id}`, next);
   };
 
+  const prompt = whole(options);
   const ready = project.counts.ready;
   useEffect(() => {
     if (ready === 0) return;
     let current = true; // a later change makes this answer worthless
     const timer = setTimeout(() => {
-      ask<Estimate>(`projects/${id}/estimate`, "POST", { prompt: options.prompt, drafts: options.drafts, words: options.words, where: options.where }).then(
+      ask<Estimate>(`projects/${id}/estimate`, "POST", { prompt, questions: options.questions, drafts: options.drafts, words: options.words, where: options.where }).then(
         (answer) => { if (current) { setEstimate(answer); setNote(""); } },
         (problem: Error) => { if (current) { setEstimate(null); setNote(problem.message); } },
       );
@@ -101,13 +114,13 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
       current = false;
       clearTimeout(timer);
     };
-  }, [id, options.prompt, options.drafts, options.words, options.where, ready, again, here.data?.memory]);
+  }, [id, prompt, options.questions, options.drafts, options.words, options.where, ready, again, here.data?.memory]);
 
   const write = async () => {
     setSending(true);
     setRefused("");
     try {
-      const { ids } = await ask<{ ids: number[] }>(`projects/${id}/drafts`, "POST", { prompt: options.prompt, drafts: options.drafts, words: options.words, model: model!.id, cost: model!.cost });
+      const { ids } = await ask<{ ids: number[] }>(`projects/${id}/drafts`, "POST", { prompt, questions: options.questions, drafts: options.drafts, words: options.words, model: model!.id, cost: model!.cost });
       await refresh();
       window.location.hash = `#/project/${id}/drafts/${ids[0]}`;
     } catch (problem) {
@@ -157,6 +170,15 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           <textarea value={options.prompt} onChange={(event) => change({ prompt: event.target.value })} rows={11} maxLength={50000} aria-describedby="prompt-hint" />
         </label>
         <p className="quiet" id="prompt-hint">Describe your topic, your contributions, and what to stress or leave out. Only your papers and this text are used.</p>
+        <label>
+          <span>Which gap do you see in these papers? <span className="quiet">Optional</span></span>
+          <textarea value={options.gap} onChange={(event) => change({ gap: event.target.value })} rows={2} maxLength={5000} placeholder="For example: Nobody has tested these methods on wet roads." aria-describedby="ideas-hint" />
+        </label>
+        <label>
+          <span>What is your main argument? <span className="quiet">Optional</span></span>
+          <textarea value={options.argument} onChange={(event) => change({ argument: event.target.value })} rows={2} maxLength={5000} placeholder="For example: A few good images help more than many poor ones." aria-describedby="ideas-hint" />
+        </label>
+        <p className="quiet" id="ideas-hint">With your own ideas, the draft leads to your point and not to a general one. A few words are enough.</p>
         <div className="row options-row">
           <label>
             Drafts
@@ -172,6 +194,11 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           </label>
         </div>
         <p className="quiet" id="size-hint">Several drafts let you compare and choose. The length is a goal; a draft can be shorter or longer. {local ? "More drafts and longer ones take more time." : "More drafts and longer ones cost more."}</p>
+        <label className="check">
+          <input type="checkbox" checked={options.questions} data-tip="After the writing, the model looks for open points in the draft that only you can decide" aria-describedby="questions-hint" onChange={(event) => change({ questions: event.target.checked })} />
+          <span>Also suggest a few questions to think about</span>
+        </label>
+        <p className="quiet" id="questions-hint">For example where two papers disagree. You find them below the draft.{local ? "" : " Without a model on this computer, they add a little to the cost."}</p>
         {note && (
           <p className="notice bad" role="alert">
             {note} <button className="link" data-tip="Ask for the models and prices again" onClick={() => setAgain(again + 1)}>Try again</button>
@@ -294,7 +321,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
               {model.parts.map((part) => (
                 <tr key={part.name}>
                   <td>
-                    {["draft", "thinking", "rewriting"].includes(part.name) ? "Written: " : "Read: "}
+                    {["draft", "thinking", "rewriting", "checking", "wordings", "questions"].includes(part.name) ? "Written: " : "Read: "}
                     {PARTS[part.name]}
                     <span className="quiet">{part.name === "introductions" ? ` (${estimate.papers} papers)` : part.name === "works" ? ` (${estimate.works.toLocaleString()} works)` : part.name === "draft" ? ` (${options.words.toLocaleString()} words)` : ""}</span>
                   </td>

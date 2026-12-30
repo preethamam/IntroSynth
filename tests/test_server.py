@@ -632,3 +632,14 @@ def test_the_app_starts_maximised_and_keeps_the_size_of_the_smaller_window(tmp_p
     assert saved_size() == {"width": 1500, "height": 520, "maximized": True}  # never too small to use
     (tmp_path / "window.json").write_text("damaged")
     assert saved_size()["height"] == 860
+
+
+def test_status_bar(client, monkeypatch):
+    monkeypatch.setattr("assimilator.settings._ask_nvidia", lambda field: [("0", " 7, 2048, 20470"), ("1", " [N/A], 1, 2")])
+    answer = client.get("/api/computer").json()
+    assert answer["gpus"] == [{"number": 0, "load": 7, "used": 2048, "memory": 20470}] and answer["drafts"] is None and 0 < answer["memory_used"] < answer["memory"]
+    runs = client.app.state.drafts
+    monkeypatch.setattr(runs, "state", lambda: {"active": True, "project": "cracks", "stopping": False, "words": {1: 200, 2: 30}, "checking": {1}, "since": time.monotonic() - 65})
+    assert client.get("/api/computer").json()["drafts"] == {"project": "cracks", "stopping": False, "doing": "writing", "words": 230, "seconds": 65}
+    monkeypatch.setattr(runs, "state", lambda: {"active": True, "project": "cracks", "stopping": True, "words": {}, "checking": set(), "helping": {1: "wordings"}, "since": 0.0})
+    assert client.get("/api/computer").json()["drafts"]["doing"] == "wordings"

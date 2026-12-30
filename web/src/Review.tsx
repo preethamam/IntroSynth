@@ -5,6 +5,7 @@ import { Divider } from "./Divider";
 import { Icon } from "./Icon";
 import { AllReferences, CitationDetails, IntroText, tipFor } from "./IntroText";
 import { type Place, placeInBox, placeInText, showInBox, showInText } from "./place";
+import { Saved, StatusHere } from "./StatusBar";
 import { sure } from "./sure";
 import { recall, remember, startRound } from "./view";
 import type { Layout } from "./Workspace";
@@ -165,6 +166,11 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
       <section className="intro">
         {paper && (
           <>
+            <StatusHere>
+              {draft !== null && <Saved yes={draft === paper.text} />}
+              <span data-tip="Words in this introduction">{(draft ?? paper.text).split(/\s+/).filter(Boolean).length.toLocaleString()} words</span>
+              <span data-tip="Citations that the app could not link with certainty">{unclear.length} {unclear.length === 1 ? "citation" : "citations"} to check</span>
+            </StatusHere>
             {outline && draft === null && createPortal(<Outline paper={paper} jump={jump} />, outline)}
             <div className="row tools">
               <div className="switch" role="group" aria-label="What to show">

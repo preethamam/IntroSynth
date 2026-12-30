@@ -6,9 +6,11 @@ so every request needs the secret key from the address that the app opens, kept 
 import json
 import secrets
 import threading
+import time
 from pathlib import Path
 from typing import Literal
 
+import psutil
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -20,7 +22,7 @@ from ..engine import find_papers
 from ..readers.setup import ReaderSetup
 from ..references.bibliography import Entry
 from ..references.citations import link
-from ..settings import Settings, all_gpus
+from ..settings import Settings, all_gpus, busy_gpus
 from . import dialog
 from .drafts import draft_routes
 from .jobs import Busy, Jobs
@@ -166,6 +168,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
                 "place": info.get("place", ""), "changed": int(info["changed"]), "counts": counts, "papers": papers}
 
     def not_running(project_id):
+        drafts.give_way(project_id)
         state = jobs.state()
         if state.get("active") and state["project"] == project_id:
             raise HTTPException(409, "This project is being processed. Wait until it is finished, or stop it.")
@@ -181,6 +184,16 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
             "paddle": settings.has_paddle(bool(gpus)), "setup": setup.state(),
             "preferences": {"draft_limit": settings.draft_limit, "change_limit": settings.change_limit, "contact_email": settings.contact_email, "cpu_percent": settings.cpu_percent, "gpus": settings.gpus},
         }
+
+    @app.get("/api/computer")
+    def computer():
+        """For the status bar: how busy the computer is, and what the models are doing."""
+        memory, state, now = psutil.virtual_memory(), drafts.state(), None
+        if state.get("active"):
+            helping, words = state.get("helping") or {}, state["words"]
+            doing = next(iter(helping.values()), "checking" if words and state["checking"] >= set(words) else "writing")
+            now = {"project": state["project"], "stopping": state["stopping"], "doing": doing, "words": sum(words.values()), "seconds": int(time.monotonic() - state["since"])}
+        return {"cpu": psutil.cpu_percent(), "threads": psutil.cpu_count() or 1, "memory": memory.total // 2**20, "memory_used": (memory.total - memory.available) // 2**20, "gpus": busy_gpus(), "drafts": now}
 
     @app.post("/api/reader")
     def install_readers(again: bool = False):
@@ -321,6 +334,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
             raise HTTPException(409, "The reading tools are still being installed. You can start when they are ready.")
         if not settings.has_docling() and not settings.has_paddle(bool(settings.usable_gpus())):
             raise HTTPException(409, "The reading tools are not installed yet. Press Try again on the Projects page.")
+        drafts.give_way()  # the readers need the graphics cards
         try:
             jobs.start(project_id, options.mode)
             library.get(project_id).set_info(mode=options.mode)  # another mode reads the papers again, so offer the same one next time
@@ -381,7 +395,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None):
             raise HTTPException(404, "The PDF was not found. Was it moved or renamed?")
         return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
 
-    app.include_router(draft_routes(project_of, summary, drafts, downloads, models))
+    app.include_router(draft_routes(project_of, summary, drafts, downloads, models, lambda: bool(jobs.state().get("active"))))
 
     if STATIC.is_dir():
         @app.get("/")

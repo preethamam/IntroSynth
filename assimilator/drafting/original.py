@@ -5,6 +5,7 @@ longer too close (or at least no longer copied), cites the same works, has the s
 too close after the last round is shown to the user.
 """
 import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
@@ -18,8 +19,10 @@ PERHAPS = re.compile(r"\b(?:may|might|can|could|sometimes|likely|potential(?:ly)
 OWN = re.compile(r"\b(?:we|our|ours|us)\b", re.I)
 ESPECIALLY = re.compile(r"\b(?:especially|particularly|in particular|notably|above all|most of all|mainly|primarily)\b", re.I)
 ESPECIALLY_FOR = re.compile(ESPECIALLY.pattern + r"(?= (?:for|in|when|if|on|with|where|under|at)\b)", re.I)  # "particularly good" is only emphasis
+LONGER = 1.25  # a user who reviewed 52 new sentences refused nearly all that were longer than this, as roundabout
+SUBJECT_WORDS, SUBJECT_LEAST, SUBJECT_SHARE = 3, 20, 0.75  # how many words can be the subject of the papers, how often they must at least be used, also compared with the most used one
+COMMON = frozenset("""about after also among approach approaches based been before being between both could data dataset datasets different does during each first from have high however into like many method methods model models more most only other over paper papers proposed research result results several should show shown some study studies such than that their them then there these they this those through thus time used using various very well were what when where which while will with within work works would""".split())
 ROUNDS_HERE = 6  # with a model on this computer, which costs nothing
-NAMING = 2  # rounds in which a model on this computer may name all technical terms; an online model has one
 TOGETHER_HERE = 3  # sentences in one question to it: with more, a small model does worse
 JUDGED = 3  # proposals for each sentence whose meaning is compared in one round, the best first; with an online model only one
 MESSAGES = {
@@ -39,7 +42,6 @@ class Case(NamedTuple):
     tried: tuple = ()  # the last proposals that failed: (proposal, why it is not usable, or "" if it was still too close, the words that match the source)
     copied: str = ""  # the words in a row that also stand in a source
     matching: str = ""  # the words that have the same meaning in the source
-    describe: str = ""  # such words of the failed tries, if the model must now say what they mean instead of naming them
 
 
 def places(text):
@@ -92,12 +94,31 @@ def _careful(old, new):
     return next((found[0] for careful in (CAREFUL, PERHAPS) if (found := careful.search(plain(old))) and not careful.search(plain(new))), "")
 
 
-def fault(new, old):
+def subject_of(text):
+    """The words that the collected papers are mainly about, such as "crack", without their endings. A new sentence must keep them: a model that looks for other words writes "fissure"."""
+    counts = Counter(re.sub(r"(?:e?s|e)$", "", word) for word in re.findall(r"[a-z]{4,}", plain(text).lower()) if word not in COMMON)
+    most = counts.most_common(SUBJECT_WORDS)
+    return [word for word, count in most if count >= max(SUBJECT_LEAST, most[0][1] * SUBJECT_SHARE)]
+
+
+def _lost_term(new, old, subject):
+    """A standard name in the old sentence that the new one does not have: an abbreviation or a word of the subject."""
+    old, new = plain(old), plain(new)
+    for short in dict.fromkeys(re.findall(r"\b[A-Z]{2,}(?=s?\b)", old)):
+        full = re.search(rf"([A-Za-z-]+\s+[A-Za-z-]+)\s*\({short}s?\)", old)  # the end of the name before "(GANs)"
+        begins = "".join(word[0] for word in re.findall(r"[A-Za-z]+", new)).upper()
+        if not re.search(rf"\b{short}s?\b", new) and short not in begins and not (full and full[1].rstrip("s").lower() in new.lower()):
+            return short
+    return next((word for word in subject if re.search(rf"\b{word}", old, re.I) and not re.search(rf"\b{word}", new, re.I)), "")
+
+
+def fault(new, old, subject=()):
     """What makes a new sentence unusable, in words that the model gets, or "". It must keep the numbers, the care and the citations of the old one.
+    subject: words that must stay, from subject_of.
     Works that stood behind different claims may not come together in one bracket."""
     if not plain(new).strip():
         return "There is no sentence."
-    if set(cited(new)) != set(cited(old)) or "[?]" in new or OTHER_CITATION.search(re.sub(r"\[[^\]]*\]", "", new)):
+    if set(cited(new)) != set(cited(old)) or re.search(r"\[\s*\??\s*\]", new) or OTHER_CITATION.search(re.sub(r"\[[^\]]*\]", "", new)):
         return "It does not have exactly the same citations."
     if new.lstrip().startswith("["):
         return "It begins with a citation, which must stand behind its claim."
@@ -111,11 +132,13 @@ def fault(new, old):
         return "It must say as the old sentence does whether it is about the authors' own work (\"we\", \"our\")."
     if (word := ESPECIALLY_FOR.search(plain(old))) and not ESPECIALLY.search(plain(new)):
         return f'The old sentence says "{word[0]}", so its claim is wider than this one.'
-    return "It is too long." if len(new.split()) > 2 * len(old.split()) + 10 else ""
+    if word := _lost_term(new, old, subject):
+        return f'It does not name "{word}", the standard term. Keep the term and change other words.'
+    return "It is too long and roundabout. Say it directly." if len(plain(new).split()) > LONGER * len(plain(old).split()) + 3 else ""
 
 
-def acceptable(new, old):
-    return not fault(new, old)
+def acceptable(new, old, subject=()):
+    return not fault(new, old, subject)
 
 
 def _choose(wrong, cases, words):
@@ -126,7 +149,7 @@ def _choose(wrong, cases, words):
     chosen, room, reads = [], rewrite_words(words), REWRITE_READS // 2  # the other half is for the instructions
     for case in ordered:
         room -= len(case.sentence.split())
-        reads -= tokens(" ".join((case.sentence, case.source, case.before, case.matching, case.describe, *(part for one in case.tried for part in one))))
+        reads -= tokens(" ".join((case.sentence, case.source, case.before, case.matching, *(part for one in case.tried for part in one))))
         if room < 0 or reads < 0:
             break
         chosen.append(case)
@@ -141,7 +164,7 @@ def make_original(text, material, closeness, words, rewrite, notes=None, skip=fr
     notes: what is already known about sentences, {sentence: problem}. They stay with their sentences when these are rewritten.
     skip: sentences that were checked before.
     same: gets [(old sentence, new sentence)] and gives for each (whether they say the same, what differs), or None if it could not be judged."""
-    spans = places(text)
+    subject, spans = subject_of(material.introductions), places(text)
     sentences = [text[start:end] for start, end in spans]
     noted = {number: (notes or {})[sentence] for number, sentence in enumerate(sentences) if sentence in (notes or {})}
     fresh = [number for number, sentence in enumerate(sentences) if sentence not in skip]
@@ -163,10 +186,7 @@ def make_original(text, material, closeness, words, rewrite, notes=None, skip=fr
         given = {number: texts for answer in answers for number, texts in answer.items()}
         return {case.number: list(dict.fromkeys(new.strip() if cited(case.sentence) else plain(new).strip() for new in given.get(case.number, []))) for case in chosen}  # a small model adds citations to a sentence that has none
 
-    for turn in range(ROUNDS_HERE if words is None else ROUNDS):
-        if turn >= (NAMING if words is None else 1):  # its terms alone make a short sentence too close
-            for number in wrong:
-                cases[number] = cases[number]._replace(describe=", ".join(dict.fromkeys(word for _, _, matching in cases[number].tried for word in matching.split(", ") if word)))
+    for _ in range(ROUNDS_HERE if words is None else ROUNDS):
         chosen = _choose(wrong, cases, words)
         proposals = ask(chosen) if chosen else None
         if proposals is None:
@@ -178,7 +198,7 @@ def make_original(text, material, closeness, words, rewrite, notes=None, skip=fr
 
         for number, texts in proposals.items():
             for new in texts:
-                if why := fault(new, cases[number].sentence):
+                if why := fault(new, cases[number].sentence, subject):
                     failed(number, new, why)
                 else:
                     listed.append((number, new))
@@ -210,7 +230,7 @@ def make_original(text, material, closeness, words, rewrite, notes=None, skip=fr
 
     def report(code, number, source=None):
         source = None if source is None else material.sentences[source]
-        return {"code": code, "message": MESSAGES[code], "text": plain(sentences[number]).strip(), **({"before": plain(cases[number].sentence).strip()} if number in changed else {}), **({"source": {"paper": source.paper, "title": source.title, "text": source.text}} if source else {})}
+        return {"code": code, "message": MESSAGES[code], "text": plain(sentences[number]).strip(), **({"before": plain(cases[number].sentence).strip()} if number in changed else {}), **({"source": {"paper": source.paper, "title": source.title, "text": source.text}} if source else {}), **({"score": wrong[number]["score"]} if number in wrong else {})}
 
     problems = [{**note, "text": plain(sentences[number]).strip()} for number, note in sorted(noted.items(), key=lambda item: item[1]["code"] != "support")]  # what the user must do comes first
     problems += [report(wrong[number]["code"], number, wrong[number]["source"]) for number in sorted(wrong)]

@@ -195,6 +195,9 @@ dialog.export { width: min(36rem, 92vw); }
 .draft textarea { width: 100%; min-height: 0; margin: 0; resize: vertical; font-weight: 400; }
 .draft label { display: grid; gap: 0.3rem; font-weight: 500; }
 .draft select { font-weight: 400; }
+.draft label + label { margin-top: 0.8rem; }
+.draft label.check { display: flex; margin: 0.9rem 0 0; font-weight: 400; }
+.draft label .quiet { font-weight: 400; }
 .options-row { align-items: flex-end; margin-top: 1rem; }
 h2.first { margin-top: 0; }
 .models td { padding: 0; }
@@ -213,13 +216,40 @@ h2.first { margin-top: 0; }
 
 /* Follow-up changes of a draft */
 .follow { flex: none; padding: 0.6rem 1.5rem 0.75rem; border-top: 1px solid var(--line); background: var(--back); }
-.follow textarea { width: 100%; min-height: 0; margin: 0.4rem 0; resize: vertical; line-height: 1.4; }
+.follow textarea { display: block; width: 100%; min-height: 0; margin: 0; resize: vertical; line-height: 1.4; }
 .follow label, .compare label { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-weight: 400; min-width: 0; }
 .follow select { min-width: 0; max-width: 24rem; }
 .follow .tag { margin: 0; }
+.follow .row + textarea, .follow textarea + .row { margin-top: 0.5rem; }
 .follow p, .follow p.quiet { margin: 0.4rem 0 0; }
 .follow :is(select, button:not(.link)) { padding-block: 0.25rem; }
 .picked { background: var(--tint); }
+
+/* Sentences that are close to a paper, and the box with other wordings */
+:root { --near-1: light-dark(#b58900, #e3c04a); --near-1-back: light-dark(#fff8d6, #3a3416); --near-2: light-dark(#c25e00, #ffa657); --near-2-back: light-dark(#ffe9d2, #452c14); }
+.near { padding-block: 0.1em; border-bottom: 2px solid; border-radius: 2px 2px 0 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.near-0 { background: var(--good-back); border-color: var(--good); }
+.near-1 { background: var(--near-1-back); border-color: var(--near-1); }
+.near-2 { background: var(--near-2-back); border-color: var(--near-2); }
+.near-3 { background: var(--bad-back); border-color: var(--bad); }
+.near.picked { background: var(--tint); }
+article .near { cursor: pointer; }
+.similarity { gap: 0.4rem 0.75rem; margin-top: 0.9rem; font-size: 0.9rem; }
+.similarity .near { padding-inline: 0.35rem; }
+.wordings { position: fixed; inset: auto; margin: 0; padding: 0.75rem 0.9rem; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.2); font-size: 0.95rem; overflow-wrap: anywhere; }
+.wordings:focus { outline: 0; }
+.wordings p { margin: 0.5rem 0; }
+.wordings p .link { white-space: normal; text-align: left; }
+.wordings .near { padding-inline: 0.35rem; font-size: 0.85rem; }
+.tones { width: fit-content; max-width: 100%; flex-wrap: wrap; margin-top: 0.6rem; }
+.tones .missing:not([aria-pressed="true"]) { color: var(--quiet); font-style: italic; }
+.wording { min-height: 6.5rem; }
+.wording > p:not(.quiet) { font-size: 1.05rem; line-height: 1.55; }
+.wording button { padding: 0.25rem 0.8rem; }
+.ideas li { margin: 0.4rem 0; }
+.ideas { font-size: 0.95rem; }
+.open-points { background: var(--back); border: 1px solid var(--line); }
+.open-points :is(ul, p) { margin: 0.3rem 0 0; }
 [data-sentence] { scroll-margin-block: 0.75rem; }
 .verdict { flex: none; gap: 0.5rem; padding: 0.6rem 1.5rem; border-top: 1px solid var(--line); background: var(--back); }
 .verdict + .details { max-height: 38%; border-top: 0; padding-top: 0; }
@@ -232,6 +262,19 @@ h2.first { margin-top: 0; }
 .tools select, .compare select { max-width: 15rem; padding-block: 0.25rem; }
 ins { background: var(--good-back); color: var(--good); }
 del { background: var(--bad-back); color: var(--bad); }
+
+/* The line at the bottom */
+.status { flex: none; position: sticky; bottom: 0; z-index: 1; margin-top: auto; display: flex; align-items: center; gap: 0 1.1rem; height: 1.75rem; padding: 0 0.75rem; overflow: hidden; background: var(--panel); border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.82rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.status a { color: inherit; text-decoration: none; }
+.status a:hover { color: var(--main); }
+.status .work::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem; border-radius: 50%; background: var(--line); }
+.status .work.on { color: var(--text); }
+.status .work.on::before { background: var(--main); }
+.status :is(.here, .computer) { display: flex; gap: 1.1rem; }
+.status .here:not(:empty) { padding-left: 1.1rem; border-left: 1px solid var(--line); }
+.status .unsaved-text { color: var(--warn); }
+.status .computer { margin-left: auto; }
+@media (max-width: 70rem) { .status .computer { display: none; } }
 
 /* An open project */
 .workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -262,7 +305,7 @@ del { background: var(--bad-back); color: var(--bad); }
 .papers .overview { padding: 0.3rem 0.5rem; border-radius: 6px; color: inherit; text-decoration: none; font-weight: 600; }
 .papers .overview:hover { background: var(--back); }
 .papers > input { margin: 0.4rem 0.6rem; padding-block: 0.25rem; min-width: 0; }
-.papers .lists { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.4rem 0.5rem; }
+.papers .lists { container-type: size; flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.4rem 0.5rem; }
 .papers h2 { margin: 0; font-size: inherit; position: sticky; top: 0; background: var(--panel); }
 .papers h2 button { display: flex; align-items: center; gap: 0.4rem; width: 100%; font-weight: 600; text-align: left; }
 .papers h2 .count { margin-left: auto; color: var(--quiet); }
@@ -274,6 +317,12 @@ del { background: var(--bad-back); color: var(--bad); }
 .papers a[aria-current], .papers a[aria-current]:hover { background: var(--main); color: var(--on-main); }
 .papers a[aria-current] :is(.icon, .unsaved) { color: inherit; }
 .unsaved { color: var(--warn); font-size: 0.7rem; line-height: 1.9; }
+.titles { display: flex; align-items: flex-start; }
+.titles > :first-child { flex: 1; min-width: 0; }
+.letters { flex: none; position: sticky; top: 2.1rem; display: flex; flex-direction: column; width: 1.3rem; max-height: calc(100cqh - 2.8rem); }
+.papers .letters button { flex: 0 1 1.25rem; min-height: 0; padding: 0; border: 0; color: var(--quiet); font-size: 0.72rem; line-height: 1; text-align: center; }
+.papers .letters button:hover { background: var(--tint); color: var(--main); }
+.papers [data-letter] { scroll-margin-top: 2.1rem; }
 .outline { flex: none; max-height: 40%; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .outline:empty { display: none; }
 .outline h2 { padding: 0.2rem 0.4rem; }
@@ -294,14 +343,21 @@ del { background: var(--bad-back); color: var(--bad); }
 .review.pdf .source { width: 100%; }
 .review.text .source { display: none; }
 .numbered { list-style: none; padding: 0; }
-.problems, .problems ul { margin-top: 0; }
-.problems { padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+.problems { margin-top: 0.75rem; }
+.problems .group { margin: 0; padding: 0.7rem 0; border-top: 1px solid var(--line); }
+.problems .group > summary { font-weight: 600; font-size: 0.95rem; }
+.problems .group > summary .count { margin-left: 0.25rem; color: var(--quiet); }
+.problems .group > p { margin: 0.35rem 0 0.5rem; }
 .request { white-space: pre-line; }
 .says { max-width: 60rem; }
 .says .link { white-space: normal; text-align: left; }
-.problems q { display: block; margin: 0.2rem 0; }
-.problems .found { margin-bottom: 0.7rem; }
-.problems .found p { margin: 0; }
+.problems .found { margin: 0; border-radius: 6px; }
+.problems .found > summary { display: block; padding: 0.4rem 0.6rem; border-radius: 6px; line-height: 1.45; }
+.problems .found > summary:hover { background: var(--back); }
+.problems .found:not([open]) > summary span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.problems .found[open] { background: var(--back); padding-bottom: 0.5rem; }
+.problems .found p { margin: 0.3rem 0.6rem; }
+.problems .small { padding: 0.15rem 0.6rem; }
 .problems .link { white-space: normal; text-align: left; }
 .papers .state { display: block; font-size: 0.85em; opacity: 0.8; }
 .review .intro { flex: 1; min-width: 0; }
@@ -312,6 +368,8 @@ del { background: var(--bad-back); color: var(--bad); }
 .intro .tools { gap: 0.4rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); }
 .intro .tools button:not(.plain) { padding: 0.25rem 0.7rem; }
 .intro .switch { flex-wrap: wrap; }
+.intro .actions { gap: 0.4rem; margin-left: auto; }
+.ending { margin-top: 1.5rem; }
 .steps-in-list { gap: 0.2rem; }
 a.button.plain { padding: 0.35rem; border-color: transparent; background: none; }
 a.button.plain:hover { background: var(--back); }

@@ -4,6 +4,7 @@ import { HelpPage } from "./HelpPage";
 import { Home } from "./Home";
 import { Pane } from "./Pane";
 import { SettingsPage } from "./SettingsPage";
+import { StatusBar } from "./StatusBar";
 import { sure } from "./sure";
 import { remember } from "./view";
 import { Workspace } from "./Workspace";
@@ -93,6 +94,7 @@ export function App() {
         </p>
       )}
       {content}
+      <StatusBar project={page === "project" ? projects?.find(({ id }) => id === project) : undefined} projects={projects ?? []} job={job} />
       </div>
     </>
   );

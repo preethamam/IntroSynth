@@ -210,7 +210,9 @@ class Downloads:
 class LocalWriter:
     """Runs the model once on each group of graphics cards that can hold it, so that several drafts are written at the same time."""
 
-    def __init__(self, model_id, tokens, drafts, stop):
+    def __init__(self, model_id, tokens, drafts, stop, slots=1):
+        """slots: questions that each copy answers at the same time. They share the tokens."""
+        self._slots = slots
         self._model, self._tokens, self._drafts, self._stop = find(model_id), tokens, drafts, stop
         self._processes, self._free, self._ended = [], queue.Queue(), threading.Event()
         self._key = secrets.token_urlsafe(24)  # so that no web page in the user's browser can use the model
@@ -255,7 +257,7 @@ class LocalWriter:
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
-        command = [settings.server(True), "-m", str(file_of(self._model, settings)), "-c", str(self._tokens), "-np", "1", "--jinja",
+        command = [settings.server(True), "-m", str(file_of(self._model, settings)), "-c", str(self._tokens), "-np", str(self._slots), "--jinja",
                    "--reasoning-budget", str(THINKING), "--host", "127.0.0.1", "--port", str(port)]
         environment = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": ",".join(map(str, group)), "LLAMA_API_KEY": self._key}
         hidden = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
@@ -272,7 +274,8 @@ class LocalWriter:
         while process.poll() is None and time.monotonic() < end:
             try:
                 urllib.request.urlopen(f"{address}/health", timeout=5).close()
-                self._free.put(address)
+                for _ in range(self._slots):
+                    self._free.put(address)
                 return True
             except OSError:
                 time.sleep(0.5)

@@ -35,8 +35,10 @@ export function FollowUp({ project, draft, picked, clear, busy, refresh }: Props
   const [note, setNote] = useState("");
   const [again, setAgain] = useState(0);
   const [sending, setSending] = useState(false);
+  const [active, setActive] = useState(false); // the pointer or the keyboard is in the box
   const [first, last] = [picked?.first, picked?.last];
   const text = request.trim();
+  const open = active || text !== "" || picked !== null; // otherwise only one line, so that the draft has the room
 
   // Prices are asked for only when the user has begun to write
   useEffect(() => {
@@ -80,20 +82,15 @@ export function FollowUp({ project, draft, picked, clear, busy, refresh }: Props
   };
 
   return (
-    <form className="follow" aria-label="Change this draft" onSubmit={(event) => { event.preventDefault(); if (!obstacle && !sending) void send(); }}>
-      <div className="row">
-        <strong id="follow-title">What should be different?</strong>
-        {picked ? (
-          <>
+    <form className="follow" aria-label="Change this draft" onFocus={() => setActive(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setActive(false); }} onSubmit={(event) => { event.preventDefault(); if (!obstacle && !sending) void send(); }}>
+      {picked && (
+        <div className="row">
             <span className="tag" data-tip={picked.text}>Only the selected text: {picked.last === picked.first ? "1 sentence" : `${picked.last - picked.first + 1} sentences`}</span>
             <button type="button" className="link" data-tip="Forget the selection" onClick={clear}>Change the whole draft</button>
-          </>
-        ) : (
-          <span className="quiet">In the whole draft. To change only a part, select it in the text.</span>
-        )}
-      </div>
-      <textarea rows={2} maxLength={5000} value={request} placeholder={picked ? "For example: Say this more simply." : "For example: Shorten the second paragraph."} aria-labelledby="follow-title" aria-describedby="follow-hint" onChange={(event) => { setRequest(event.target.value); setNote(""); remember(kept, event.target.value || undefined); }} />
-      <div className="row">
+        </div>
+      )}
+      <textarea rows={open ? 2 : 1} maxLength={5000} value={request} placeholder={picked ? "For example: Say this more simply." : open ? "For example: Shorten the second paragraph." : "What should be different?"} aria-label="What should be different?" aria-describedby={open ? "follow-hint" : undefined} onChange={(event) => { setRequest(event.target.value); setNote(""); remember(kept, event.target.value || undefined); }} />
+      {open && <div className="row">
         {offer && offer.models.length > 0 && (
           <label>
             Model{" "}
@@ -109,13 +106,13 @@ export function FollowUp({ project, draft, picked, clear, busy, refresh }: Props
         <button className="main" disabled={sending || obstacle !== ""} data-tip={obstacle || (model?.local ? "Make a new version on this computer. This version stays." : "Send the request and pay for it. This version stays.")}>
           {!text || !offer || !model ? "Make a new version" : model.local ? "Make a new version, free" : `Make a new version for about ${money(model.cost)}`}
         </button>
-      </div>
-      <p className="quiet" id="follow-hint">
-        {!text ? "The app keeps this version and makes a new one. It checks the citations and the originality of every new sentence."
+      </div>}
+      {open && <p className="quiet" id="follow-hint">
+        {!text ? (picked ? "This version stays." : "This version stays. To change only a part, select it in the text.")
           : !offer ? (note ? "" : "Working out the cost…")
           : !model || model.local ? "Nothing is sent over the internet. This takes some minutes."
           : `The introductions of your papers that are ready, this draft and your requests are sent to OpenRouter and to the company that runs the model. The changes of this draft may still cost ${money(offer.left)} of your limit of ${money(offer.limit)}.`}
-      </p>
+      </p>}
       {offer?.papers === 0 && <p className="notice warn">No paper is ready, so a model has nothing to work with. Review your papers first.</p>}
       {offer && offer.models.length === 0 && <p className="notice warn">You need an OpenRouter key or a model on this computer. <a href="#/settings" data-tip="Open the settings">Add one in the settings</a>.</p>}
       {offer && model && model.cost > offer.left && <p className="notice warn">This may cost more than what is left. Select a smaller part, choose a cheaper model, or change the limit in the settings.</p>}

@@ -35,6 +35,7 @@ class Closeness:
     def __init__(self, sources, settings):
         self._sources, self._settings = sources, settings
         self._lock, self._process, self._failed = threading.Lock(), None, not settings.has_docling()
+        self._turn, self._gate, self._waiting = threading.Lock(), threading.Lock(), []
 
     def _start(self):
         settings = self._settings
@@ -56,8 +57,19 @@ class Closeness:
         """[(share of the sentence that follows a source, number of that source, the words that match it), ...]"""
         if not sentences or not self._sources:
             return [(0.0, None, [])] * len(sentences)
-        found = self._ask(sentences, len(sentences))
-        return None if found is None else [tuple(one) for one in found]
+        mine = {"sentences": sentences}
+        with self._gate:
+            self._waiting.append(mine)
+        with self._turn:  # what has come while the program was busy goes to it in one piece
+            if "found" not in mine:
+                with self._gate:
+                    together, self._waiting = self._waiting, []
+                found = self._ask([sentence for one in together for sentence in one["sentences"]], sum(len(one["sentences"]) for one in together))
+                at = 0
+                for one in together:
+                    one["found"] = None if found is None else [tuple(row) for row in found[at:at + len(one["sentences"])]]
+                    at += len(one["sentences"])
+        return mine["found"]
 
     def _ask(self, question, count):
         with self._lock:

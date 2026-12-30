@@ -59,6 +59,14 @@ window.addEventListener("pagehide", () => {
   if (timer !== undefined) save(true);
 });
 
+export const titleOf = (paper: PaperRow) => paper.title || paper.file;
+
+/** From A to Z, with numbers and signs first, as the letters beside the list have it. */
+export const sorted = (papers: PaperRow[]) => {
+  const plain = new Intl.Collator("en", { ignorePunctuation: true, numeric: true, sensitivity: "base" });
+  return [...papers].sort((a, b) => plain.compare(titleOf(a), titleOf(b)) || a.id - b.id);
+};
+
 /** Previous and Next go through the papers that are in the list now, also after some have been settled. */
 export function startRound(project: string, list: Category, papers: PaperRow[]) {
   remember(`round:${project}/${list}`, papers.filter((paper) => paper.category === list).map((paper) => paper.id));
