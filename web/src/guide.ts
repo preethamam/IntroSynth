@@ -14,7 +14,7 @@ export interface Topic {
   go?: [string, string]; // a button to the page that the topic is about
 }
 
-/** The guide. Keep it in step with the app, with docs/APP.md and with the video (scripts/guide_video). */
+/** The guide. Keep it in step with the app, with docs/app.md and with the video (scripts/guide_video). */
 export const TOPICS: Topic[] = [
   {
     id: "start",

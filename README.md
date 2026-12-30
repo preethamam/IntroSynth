@@ -26,7 +26,7 @@ IntroSynth does the whole job in its own window, without commands: it reads the 
 
 https://github.com/user-attachments/assets/ae6d4eed-38a6-4adb-a174-68dac52ebbf4
 
-A tour of the app in 4½ minutes, with voice. The papers in it are made-up samples. If the video does not play, [download it](web/public/guide/tour.mp4). How to start and use the app: **[docs/APP.md](docs/APP.md)**. There is no finished setup file for download yet.
+A tour of the app in 4½ minutes, with voice. The papers in it are made-up samples. If the video does not play, [download it](web/public/guide/tour.mp4). How to start and use the app: **[docs/app.md](docs/app.md)**. How fast it is on an ordinary computer: **[docs/performance.md](docs/performance.md)**. There is no finished setup file for download yet.
 
 The rest of this page describes version 1, the command-line scripts in `src/`.
 

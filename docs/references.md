@@ -1,6 +1,6 @@
 # References
 
-This step reads the reference list of every paper, links each sentence of an introduction to the works it cites, and looks up the details of those works. It runs after the [extraction engine](EXTRACTION-ENGINE.md) when you press **Start** in [the app](APP.md), or from a terminal.
+This step reads the reference list of every paper, links each sentence of an introduction to the works it cites, and looks up the details of those works. It runs after the [extraction engine](extraction-engine.md) when you press **Start** in [the app](app.md), or from a terminal.
 
 ## Run
 

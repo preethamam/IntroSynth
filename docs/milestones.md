@@ -1,6 +1,6 @@
 # Milestones: IntroSynth v2
 
-Progress towards v2.0. The full scope is in [REQUIREMENTS.md](REQUIREMENTS.md).
+Progress towards v2.0. The full scope is in [requirements.md](requirements.md).
 
 **Now:** Milestones 5 and 6 are in progress: the drafts are being rated, and editing and export work. Last updated: 2026-12-27.
 
@@ -29,7 +29,7 @@ Find the best tool for reading introductions from PDFs.
 - [X] Check all 20 introductions by hand
 - [X] Score all 20 papers (PaddleOCR-VL passes 20 of 20 after rule fixes)
 - [X] Test the rules on 20 papers that were not used to write them (PaddleOCR-VL passed 17 of 20, and 20 of 20 after rule fixes)
-- [X] Document the results in [EXTRACTION-RESULTS.md](EXTRACTION-RESULTS.md)
+- [X] Document the results in [extraction-results.md](extraction-results.md)
 
 ## 2. Extraction engine
 
@@ -56,7 +56,7 @@ Fix the wrong citations in v1.
 - [X] Check a sample of 20 citations by hand (all 20 correct)
 - [X] Settle unclear citations with the links in the PDF, the names and the abstracts (1 of the 14 is left for the user)
 
-How it works: [REFERENCES.md](REFERENCES.md)
+How it works: [references.md](references.md)
 
 ## 4. First GUI
 
@@ -73,7 +73,7 @@ How it works: [REFERENCES.md](REFERENCES.md)
 - [X] Extend the guide for new users: a first project step by step, pictures, common questions, and a video with voice and captions that plays without the internet
 - [X] Explain every button, field and column with a tooltip, and every page and field with a short grey text
 
-How to use it: [APP.md](APP.md)
+How to use it: [app.md](app.md)
 
 ## 5. Drafting
 
@@ -100,7 +100,8 @@ How to use it: [APP.md](APP.md)
   - [X] Colour the sentences that are still too close, from yellow to red, and offer other wordings in several tones
   - [X] Compare 52 new sentences by three models with the old ones by hand. 25 were accepted. Most of the others were roundabout or had lost a standard term
   - [X] Make new sentences direct, formal and brief, and keep the standard terms. This leaves more sentences too close, because fewer wordings are allowed: 31 of the 97 with Gemma 4 E4B, and 5 of the 20 reviewed ones with Qwen3.8 27B
-  - [ ] Test the new rules with an online model (paid)
+  - [X] Test the new rules with an online model (paid): Claude Opus 5.6 left 1 of 20 sentences again, for US$ 0.18
+  - [ ] Review these new sentences by hand
 - [X] Write drafts offline and free, with a model on this computer instead of an online one
   - [X] Compare free models. The encoder-decoder models for long texts (LED, LongT5, PRIMERA) copied sentences and cited nothing, so they are out. Of eight open language models, only Qwen3.8 27B was good enough: with 15 and 66 papers, 37 of 45 checked citations right, 4 partly, 4 wrong, and no copied sentence left
   - [X] A model for ordinary computers, with less than 16 GB of graphics memory: Gemma 4 E4B, about 5 GB. It writes part by part, each part with a fixed task and from only the papers it needs, and a part that repeats earlier text is written again. After the citation check, 37 of 46 citations from two sets of papers were right, 7 partly and 2 wrong; the app had pointed out both wrong ones
@@ -122,7 +123,7 @@ How to use it: [APP.md](APP.md)
 - [ ] Update the app from inside: show "A new version of IntroSynth is available" with a button that downloads the setup file to a temporary folder, checks that it is genuine and complete, installs it and opens the app again. Never during a run or with unsaved changes. Optional setting: update silently
 - [ ] Before each release, test new versions of PaddleOCR-VL and Docling: automatic tests, the 40 checked papers and the installed app. Take them only if the results are at least as good
 - [ ] Test accuracy on at least 100 papers (target: 98%)
-- [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](APP.md#make-the-video-again))
-- [X] **Most important for the README:** say near the top that IntroSynth is for brainstorming ideas, not for plagiarism, and does not replace human thinking ([requirement](REQUIREMENTS.md#most-important-original-text-and-right-citations))
+- [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](app.md#make-the-video-again))
+- [X] **Most important for the README:** say near the top that IntroSynth is for brainstorming ideas, not for plagiarism, and does not replace human thinking ([requirement](requirements.md#most-important-original-text-and-right-citations))
 - [X] Support the user's own thinking in the app by useful features, not by reminders: fields for the gap and the main argument, questions to think about, and a list of what is still open at the export
 - [ ] Release `v2.0.0`

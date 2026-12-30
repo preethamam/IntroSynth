@@ -1,6 +1,6 @@
 """Records the guide's video from the running demo app (demo_app.py), and edits it.
 
-python record.py voice|tour <work folder>, then python record.py edit <work folder> web/public/guide/tour.mp4. "How to make the video" in docs/APP.md lists the steps and the tools.
+python record.py voice|tour <work folder>, then python record.py edit <work folder> web/public/guide/tour.mp4. "How to make the video" in docs/app.md lists the steps and the tools.
 """
 import base64
 import json
