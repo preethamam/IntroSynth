@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from .. import export
 from ..drafting import edit, ideas, local, openrouter
+from ..drafting import style as styles
 from ..drafting.check import cited, plain
 from ..drafting.compare import compare
 from ..drafting.estimate import help_cost, rank
@@ -17,6 +18,7 @@ from ..drafting.openrouter import Models, OpenRouterError
 from ..drafting.original import places
 from ..drafting.review import citations_of
 from ..drafting.runs import Busy, DraftRuns
+from ..engine import find_papers
 from ..settings import Settings
 from . import dialog
 
@@ -30,10 +32,19 @@ class DraftOptions(BaseModel):
     drafts: int = Field(3, ge=1, le=5)
     words: int = Field(2000, ge=300, le=6000)
     questions: bool = False  # the model also asks questions about the draft for the user to think about
+    style: str = Field("", max_length=styles.LONGEST)  # how the user writes, if the drafts should follow it
+
+    @property
+    def asked(self):
+        return styles.with_style(self.prompt, self.style)
 
 
 class EstimateOptions(DraftOptions):
     where: Literal["online", "local"] = "online"
+
+
+class Style(BaseModel):
+    text: str = Field(max_length=styles.LONGEST)
 
 
 class ModelFolder(BaseModel):
@@ -124,13 +135,43 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
         openrouter.forget_key()
         return key_state()
 
+    @routes.get("/style")
+    def style():
+        """How the user writes, for all projects."""
+        return styles.saved()
+
+    @routes.post("/style")
+    def learn_style(where: ModelFolder):
+        """Learn it from the user's own papers, on this computer."""
+        folder = Path(where.folder.strip().strip('"'))
+        if not folder.is_absolute() or not folder.is_dir():
+            raise HTTPException(400, "This folder was not found.")
+        papers = find_papers(folder)
+        if not papers:
+            raise HTTPException(400, "There are no PDF files in this folder. Files in subfolders are not used.")
+        try:
+            styles.save(styles.learn(papers))
+        except styles.NoStyle as error:
+            raise HTTPException(400, str(error)) from None
+        return styles.saved()
+
+    @routes.put("/style")
+    def edit_style(new: Style):
+        styles.save({**styles.saved(), "text": new.text})
+        return styles.saved()
+
+    @routes.delete("/style")
+    def forget_style():
+        styles.forget()
+        return styles.saved()
+
     @routes.post("/projects/{project_id}/estimate")
     def estimate_run(project_id: str, options: EstimateOptions):
         project, settings = project_of(project_id), Settings.load()
         offer, limit = local.offer(settings) if options.where == "local" else online(settings), settings.draft_limit
         found = summary(project_id)
         material = usable(project, found)
-        rows = rank(offer, material, options.prompt, options.drafts, options.words, limit, questions=options.questions)
+        rows = rank(offer, material, options.asked, options.drafts, options.words, limit, questions=options.questions)
         return {"models": rows, "papers": material.papers, "works": material.works, "to_review": found["counts"]["review"], "limit": limit}
 
     def chosen(name, material, settings):
@@ -162,9 +203,9 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
         project, settings = project_of(project_id), Settings.load()
         limit, material = settings.draft_limit, usable(project, summary(project_id))
         model, key = chosen(options.model, material, settings)
-        check_cost(rank([model], material, options.prompt, options.drafts, options.words, limit, questions=options.questions)[0], options, limit, f"This would cost more than your limit of US$ {limit:.2f} per run.")
+        check_cost(rank([model], material, options.asked, options.drafts, options.words, limit, questions=options.questions)[0], options, limit, f"This would cost more than your limit of US$ {limit:.2f} per run.")
         try:
-            return {"ids": runs.start(project_id, project, material, model, options.model_dump(include={"prompt", "drafts", "words", "questions"}), key, limit)}
+            return {"ids": runs.start(project_id, project, material, model, {**options.model_dump(include={"drafts", "words", "questions"}), "prompt": options.asked}, key, limit)}
         except Busy:
             raise HTTPException(409, "Other drafts are being written. Wait until they are finished, or stop them.") from None
 

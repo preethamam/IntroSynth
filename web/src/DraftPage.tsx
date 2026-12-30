@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ask, type DraftList, type Project, useData } from "./api";
 import { Icon } from "./Icon";
 import { lack, LocalModels, useLocalModels } from "./LocalModels";
+import { StyleBox, type Style } from "./StyleBox";
 import { money, recall, remember, useKeptScroll } from "./view";
 
 interface Model {
@@ -28,6 +29,7 @@ interface Options {
   gap: string; // what the user sees missing in the papers
   argument: string; // what the text should lead to
   questions: boolean; // the model also asks questions about each draft
+  styled: boolean; // the drafts follow the way in which the user writes
   drafts: number;
   words: number;
 }
@@ -74,7 +76,9 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   useKeptScroll(`scroll:${id}/drafts`, true, box);
   const here = useLocalModels();
   const { data: key } = useData<{ saved: boolean }>("openrouter/key");
-  const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: PROMPT, gap: "", argument: "", questions: true, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: PROMPT, gap: "", argument: "", questions: true, styled: true, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const [style, setStyle] = useState<Style | null>(null);
+  useEffect(() => { ask<Style>("style").then(setStyle, () => setStyle({ text: "", papers: [], unread: [] })); }, []);
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [note, setNote] = useState("");
   const [sort, setSort] = useState<Sort>(recall("models:sort") ?? { by: "quality", down: true });
@@ -100,12 +104,13 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   };
 
   const prompt = whole(options);
+  const followed = options.styled && style ? style.text : "";
   const ready = project.counts.ready;
   useEffect(() => {
     if (ready === 0) return;
     let current = true; // a later change makes this answer worthless
     const timer = setTimeout(() => {
-      ask<Estimate>(`projects/${id}/estimate`, "POST", { prompt, questions: options.questions, drafts: options.drafts, words: options.words, where: options.where }).then(
+      ask<Estimate>(`projects/${id}/estimate`, "POST", { prompt, style: followed, questions: options.questions, drafts: options.drafts, words: options.words, where: options.where }).then(
         (answer) => { if (current) { setEstimate(answer); setNote(""); } },
         (problem: Error) => { if (current) { setEstimate(null); setNote(problem.message); } },
       );
@@ -114,13 +119,13 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
       current = false;
       clearTimeout(timer);
     };
-  }, [id, prompt, options.questions, options.drafts, options.words, options.where, ready, again, here.data?.memory]);
+  }, [id, prompt, followed, options.questions, options.drafts, options.words, options.where, ready, again, here.data?.memory]);
 
   const write = async () => {
     setSending(true);
     setRefused("");
     try {
-      const { ids } = await ask<{ ids: number[] }>(`projects/${id}/drafts`, "POST", { prompt, questions: options.questions, drafts: options.drafts, words: options.words, model: model!.id, cost: model!.cost });
+      const { ids } = await ask<{ ids: number[] }>(`projects/${id}/drafts`, "POST", { prompt, style: followed, questions: options.questions, drafts: options.drafts, words: options.words, model: model!.id, cost: model!.cost });
       await refresh();
       window.location.hash = `#/project/${id}/drafts/${ids[0]}`;
     } catch (problem) {
@@ -179,6 +184,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           <textarea value={options.argument} onChange={(event) => change({ argument: event.target.value })} rows={2} maxLength={5000} placeholder="For example: A few good images help more than many poor ones." aria-describedby="ideas-hint" />
         </label>
         <p className="quiet" id="ideas-hint">With your own ideas, the draft leads to your point and not to a general one. A few words are enough.</p>
+        <StyleBox style={style} setStyle={setStyle} on={options.styled} turn={(styled) => change({ styled })} />
         <div className="row options-row">
           <label>
             Drafts

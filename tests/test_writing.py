@@ -260,6 +260,13 @@ def test_write_read_and_delete(app, project):
     assert app.delete(f"{ADDRESS}/{ids[0]}").status_code == 200 and app.get(f"{ADDRESS}/{ids[0]}").status_code == 404
 
 
+def test_the_style_goes_with_the_request(app, project):
+    ids = app.post(ADDRESS, json=shown(app, style="Short sentences.")).json()["ids"]
+    app.runs.wait(10)
+    prompt = app.get(f"{ADDRESS}/{ids[0]}").json()["prompt"]
+    assert prompt.startswith("Cracks\n\n") and prompt.endswith("Short sentences.")
+
+
 def test_nothing_is_spent_without_a_key_or_above_the_shown_cost_or_the_limit(app, project, store):
     order = shown(app)
     assert "have changed" in app.post(ADDRESS, json={**order, "cost": order["cost"] / 2}).json()["detail"]

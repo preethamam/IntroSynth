@@ -10,6 +10,7 @@ import re
 from .check import cited, clean, plain
 from .original import places
 from .prompts import RULES
+from .style import apart
 
 TRIES = 3  # for each part
 ALIKE = 0.8  # two sentences that are so alike say the same
@@ -76,7 +77,7 @@ def plan(material, request, ask):
     return parts, f"{found['subject']}\n{found['wishes']}".strip()
 
 
-def _task(material, request, subject, parts, number, done, words):
+def _task(material, request, subject, parts, number, done, words, style=""):
     title, focus, works, share = parts[number]
     last, length = title in (GAP, CONTRIBUTIONS), round(words * share)
     others = "\n".join(f"- {part[0]}" for at, part in enumerate(parts) if at != number)
@@ -84,7 +85,7 @@ def _task(material, request, subject, parts, number, done, words):
     text = "\n\n".join([
         material.only(works) if works else "", request if last else f"# Subject\n\n{subject}", f"# Written so far\n\n{done or '(nothing yet)'}",
         f"# Your task\n\nWrite only the part \"{title}\". {focus}", f"These subjects have parts of their own, so leave them out:\n{others}",
-        f"Length: at most {length} words, in {size}. The reader knows the text that is written so far: go on from it, and say nothing a second time, also not in other words. If there is nothing new to say, stop earlier. No heading and no summary."])
+        f"Length: at most {length} words, in {size}. The reader knows the text that is written so far: go on from it, and say nothing a second time, also not in other words. If there is nothing new to say, stop earlier. No heading and no summary.", *([style] if style else [])])
     if not last:
         text += " Every sentence about earlier work, a method or a finding needs its citation; leave out what you cannot support."
         if number:
@@ -117,11 +118,12 @@ def write_parts(material, request, words, ask, alike, on_text):
     ask: gets the rules, the task, the form of the answer or None, and the planned words, and gives the answer. It raises an error to end the draft.
     alike: a table of how much sentences say the same, or None if that can't be measured. on_text: gets the text so far.
     """
+    request, style = apart(request)  # the plan needs no style, and each part gets it whole
     request, known = f"# The researcher's request\n\n{request.strip() or 'Write an introduction on the common subject of these papers.'}", set(cited(material.list))
     parts, subject = plan(material, request, ask)
     done = ""
     for number, part in enumerate(parts):
-        task, length = _task(material, request, subject, parts, number, done, words)
+        task, length = _task(material, request, subject, parts, number, done, words, style)
         best = None
         for _ in range(TRIES):
             answer = ask(PART, task, None, length)

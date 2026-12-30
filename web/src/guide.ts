@@ -182,6 +182,7 @@ export const TOPICS: Topic[] = [
       "Good to know:",
       ["Describe your results only as far as you want them in the text. The model must not invent any.", "You can write “compare the methods in detail” or “no more than four paragraphs”.", "The app sees to citations and originality by itself. You need not ask for them, and no request can turn these rules off.", "The box keeps your text for the next time."],
       "**Your own ideas.** Below the box are two short questions: which gap do you see in these papers, and what is your main argument? You can leave them empty. If you answer, the draft leads to your point and not to a general one.",
+      "**Your writing style.** Press **Learn my writing style** and choose a folder with a few papers that you wrote. The app measures how you write, for example how long your sentences are, and shows you a short description. Change anything that does not sound like you. The drafts of all projects can then follow it. Your papers stay on this computer: a model gets only the description. Scanned papers can't be used for this.",
       "**Questions to think about.** With this box ticked, the model also names a few open points of each draft, for example where two papers disagree. You find them below the draft.",
     ],
   },

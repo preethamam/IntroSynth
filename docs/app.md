@@ -94,6 +94,7 @@ You choose who writes the drafts:
   - **Qwen3.8 27B:** a download of 17 GB and about 21 GB of graphics memory, on one card or several together.
 
 1. Press **New drafts**, above the list of papers, and describe your topic, your contributions and what to stress. If you like, also name the gap that you see and your main argument: the draft then leads to your point.
+   - **Learn my writing style** reads a folder with papers that you wrote and describes your style in a few sentences: sentence length, passive voice, linking words, spelling and so on. You can change the description, and it serves for all projects. This happens on your computer. A model gets only the description, never your papers, so a draft can't repeat your old sentences.
 2. Choose the number of drafts and their length, then who writes. For online models, the app ranks the models by quality and cost and shows what the run will cost. The quality is the general Intelligence Index of [Artificial Analysis](https://artificialanalysis.ai), as published by OpenRouter.
 3. Press **Write**. Nothing is sent or paid before that. For an online model, the app sends the introductions of the papers that are ready, their reference details and your request, never the PDFs.
 4. Read the drafts in the list **Drafts**. **Stop** ends the run; what is written so far is kept. An online model must be paid for it.

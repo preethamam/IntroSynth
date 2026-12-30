@@ -6,6 +6,7 @@ import pytest
 from assimilator.drafting.material import collect
 from assimilator.drafting.parts import ALIKE, CONTRIBUTIONS, GAP, NO_CONTRIBUTIONS, PART, Unusable, faults, write_parts
 from assimilator.drafting.runs import DraftRuns
+from assimilator.drafting.style import with_style
 from test_drafting import library, project, store  # noqa: F401
 from test_original import Fake
 from test_writing import MODEL, OPTIONS
@@ -122,3 +123,15 @@ def test_a_run_in_parts(project, material):  # noqa: F811
         runs.wait(20)
         draft = project.draft(draft_id)
         assert (draft["state"], draft["text"].count("Sentence"), draft["cost"]) == (state, sentences, 0.0)
+
+
+def test_every_part_gets_the_style_but_the_plan_does_not(material):
+    model, plans = Model(), []
+
+    def ask(rules, task, form, length=0):
+        if form:
+            plans.append(task)
+        return model(rules, task, form, length)
+
+    write(material, ask, with_style("My topic", "Short sentences."))
+    assert len(plans) == 2 and all("Short sentences." not in task for task in plans) and model.tasks and all(task.count("Short sentences.") == 1 for task in model.tasks)

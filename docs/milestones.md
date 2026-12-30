@@ -90,7 +90,7 @@ How to use it: [app.md](app.md)
 - [ ] Generate 3 to 5 drafts from the papers and the user's prompt, for at most $3 to $5 in total
 - [X] Tune drafts with follow-up prompts in a box below the draft, with a separate spending limit (tested with the two models on this computer and with two online models)
 - [ ] Test the best models on the task itself: the same papers for each, scored on correct citations, coverage and writing. Show this score in the app
-- [ ] Match the author's writing style
+- [X] Match the author's writing style: the app describes it from the author's own papers, on this computer, and only this description goes to the model. In test drafts, sentence length, “we” and spelling followed it mostly; Gemma 4 E4B still used too many linking words
 - [X] Check every citation against its source, correct what the source does not support, and show what is still in doubt (in a test with 152 citations marked by hand, 16 of 17 wrong ones found and 17 of 107 right ones doubted)
 - [X] **Very important:** find sentences that copy a source or stay too close to it, have them rewritten and check again
 - [X] **Very important:** test the rewriting with real models (14 introductions: 77 of about 820 sentences were too close to a source, 21 after the rewriting; all citations and numbers kept)

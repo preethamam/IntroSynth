@@ -199,6 +199,8 @@ dialog.export { width: min(36rem, 92vw); }
 .draft label.check { display: flex; margin: 0.9rem 0 0; font-weight: 400; }
 .draft label .quiet { font-weight: 400; }
 .options-row { align-items: flex-end; margin-top: 1rem; }
+.style-box { margin-top: 1rem; }
+.style-box textarea { margin-top: 0.5rem; }
 h2.first { margin-top: 0; }
 .models td { padding: 0; }
 .models td.number { padding: 0.45rem 0.5rem; }
