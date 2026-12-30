@@ -6,7 +6,7 @@ sentence that says the same as one sentence of a source: in the same order, or i
 share. A sentence with the same idea in words and a structure of its own scores low.
 
 The model runs in its own process, in the Python environment that has Docling, because it needs PyTorch. It reads a line of
-JSON with the source sentences, then lines with the sentences to compare, and answers each with [[score, source], ...].
+JSON with the source sentences, then lines with the sentences to compare, and answers each with [[score, source, matching words], ...].
 """
 import json
 import os
@@ -53,11 +53,11 @@ class Closeness:
         self._process.stdin.flush()
 
     def compare(self, sentences):
-        """[(share of the sentence that follows a source, number of that source), ...]"""
+        """[(share of the sentence that follows a source, number of that source, the words that match it), ...]"""
         if not sentences or not self._sources:
-            return [(0.0, None)] * len(sentences)
+            return [(0.0, None, [])] * len(sentences)
         found = self._ask(sentences, len(sentences))
-        return None if found is None else [(score, source) for score, source in found]
+        return None if found is None else [tuple(one) for one in found]
 
     def _ask(self, question, count):
         with self._lock:
@@ -103,7 +103,7 @@ def in_order(alike):
 
 
 def in_any_order(alike):
-    """The same without regard to the order. Each word is used once, the most alike first."""
+    """The same without regard to the order, and the numbers of these words. Each word is used once, the most alike first."""
     pairs = sorted(((value, row, column) for row, values in enumerate(alike) for column, value in enumerate(values) if value >= SAME), reverse=True)
     rows, columns, total = set(), set(), 0.0
     for value, row, column in pairs:
@@ -111,7 +111,7 @@ def in_any_order(alike):
             rows.add(row)
             columns.add(column)
             total += value
-    return total, len(rows)
+    return total, len(rows), sorted(rows)
 
 
 def main():
@@ -125,7 +125,7 @@ def main():
     model = AutoModel.from_pretrained(MODEL).eval()
 
     def read(sentences):
-        """For each sentence its meaning and the meanings of its words, without the common ones."""
+        """For each sentence its meaning, the meanings of its words without the common ones, and these words."""
         words = [re.findall(r"[^\W_]+", sentence.lower()) or ["-"] for sentence in sentences]
         order, found = sorted(range(len(words)), key=lambda i: len(words[i])), {}
         for at in range(0, len(order), BATCH):
@@ -138,29 +138,30 @@ def main():
                 for place, word in enumerate(tokens.word_ids(row)):
                     if word is not None:
                         places.setdefault(word, []).append(place)
-                kept = [states[row][at_].mean(0) for word, at_ in places.items() if words[i][word] not in COMMON and len(words[i][word]) > 1]
+                kept = [word for word in places if words[i][word] not in COMMON and len(words[i][word]) > 1]
                 whole = states[row][tokens["attention_mask"][row].bool()].mean(0)
-                found[i] = normalize(whole, dim=0), normalize(torch.stack(kept), dim=1) if kept else None
+                found[i] = normalize(whole, dim=0), normalize(torch.stack([states[row][places[word]].mean(0) for word in kept]), dim=1) if kept else None, [words[i][word] for word in kept]
         return [found[i] for i in range(len(words))]
 
     sources = read(json.loads(sys.stdin.readline()))
-    wholes = torch.stack([whole for whole, _ in sources])
+    wholes = torch.stack([whole for whole, *_ in sources])
     for line in sys.stdin:
         question = json.loads(line)
         if isinstance(question, dict):
-            each = torch.stack([whole for whole, _ in read(question["alike"])])
+            each = torch.stack([whole for whole, *_ in read(question["alike"])])
             print(json.dumps([[round(value, 3) for value in row] for row in (each @ each.T).tolist()]), file=answers, flush=True)
             continue
         results = []
-        for whole, words in read(question):
-            best = (0.0, 0)
+        for whole, words, spelled in read(question):
+            best = (0.0, 0, [])
             for source in (wholes @ whole).topk(min(CANDIDATES, len(sources))).indices.tolist() if words is not None else []:
                 if sources[source][1] is not None:
                     alike = (words @ sources[source][1].T).tolist()
-                    for (total, count), less in ((in_order(alike), 0.0), (in_any_order(alike), MOVED)):
+                    *loose, matching = in_any_order(alike)
+                    for (total, count), less in ((in_order(alike), 0.0), (loose, MOVED)):
                         if count >= LEAST:
-                            best = max(best, (total / len(words) - less, source))
-            results.append((round(best[0], 3), best[1]))
+                            best = max(best, (total / len(words) - less, source, matching))
+            results.append((round(best[0], 3), best[1], list(dict.fromkeys(spelled[place] for place in best[2]))))
         print(json.dumps(results), file=answers, flush=True)
 
 

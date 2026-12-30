@@ -115,6 +115,18 @@ def read_verdicts(answer, count):
     return [(one["verdict"], str(one.get("reason", "")).strip()) if isinstance(one, dict) and one.get("verdict") in WEIGHT else None for one in found]
 
 
+def same_form(count):
+    """The claims come first: a small model that answers at once overlooks changed claims, and with thinking it takes too long."""
+    claims = {"type": "string", "maxLength": 300}
+    return _form(count, {"type": "object", "properties": {"old": claims, "new": claims, "differs": {"type": "string", "maxLength": 200}, "same": {"type": "string", "enum": ["yes", "no"]}}, "required": ["old", "new", "differs", "same"]})
+
+
+def read_same(answer, count):
+    """[(whether both say the same, what differs) or None, ...]"""
+    found = [_read(answer).get(str(number)) for number in range(1, count + 1)]
+    return [(one["same"] == "yes", str(one.get("differs", "")).strip()) if isinstance(one, dict) and one.get("same") in ("yes", "no") else None for one in found]
+
+
 def correct_messages(chosen, about):
     """chosen: [(sentence, {work: (verdict, reason)})]"""
     pairs = [pair for sentence, _ in chosen for pair in pairs_of(sentence, about)]

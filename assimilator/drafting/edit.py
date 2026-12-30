@@ -21,7 +21,7 @@ class OnlyEqualWords:
     """In place of the full comparison with the papers, which takes some seconds."""
 
     def compare(self, sentences):
-        return [(0.0, None)] * len(sentences)
+        return [(0.0, None, [])] * len(sentences)
 
 
 def to_box(text):

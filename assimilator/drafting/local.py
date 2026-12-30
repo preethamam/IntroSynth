@@ -125,6 +125,11 @@ def checker(settings):
     return next((PREFIX + model.id for model in sorted(MODELS, key=lambda model: model.size) if downloaded(model, settings) and room(found, model) >= CHECK_TOKENS), "")
 
 
+def is_small(identifier):
+    """Whether this is a model that needs small tasks, and a second look at its own judgements."""
+    return any(PREFIX + model.id == identifier and model.parts for model in MODELS)
+
+
 def body(messages, words, form=None, thinking=None):
     """The request for a local model, which takes only plain text. form: the JSON that the answer must be. thinking: whether it may think before it; usually only without a form."""
     thinks = form is None if thinking is None else thinking

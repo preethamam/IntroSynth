@@ -100,7 +100,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
   const checked = steps.filter((one) => one.fits !== null).length;
   // What the user has decided takes the place of the app's doubts
   const problems = [
-    ...steps.filter((one) => one.fits === false).map((one) => ({ code: "marked", message: "You marked these citations as wrong. Press Edit, then correct the sentence or take the citation out.", text: one.claim, source: undefined, works: [{ work: one.work, verdict: "no" as const, reason: "" }] })),
+    ...steps.filter((one) => one.fits === false).map((one) => ({ code: "marked", message: "You marked these citations as wrong. Press Edit, then correct the sentence or take the citation out.", text: one.claim, source: undefined, before: undefined, works: [{ work: one.work, verdict: "no" as const, reason: "" }] })),
     ...draft.problems
       .filter((one) => one.code !== "unfinished" || !row.checking) // the line above the text says it meanwhile
       .map((one) => ({ ...one, works: one.works?.filter(({ work }) => (steps.find((other) => same(other, { work, claim: one.text }))?.fits ?? null) === null) }))
@@ -272,6 +272,7 @@ export function DraftView({ project, row, versions, busy, layout, stopping, refr
             {problems.map((problem, i) => problem.message === message && problem.text && (
               <div key={i} className="found">
                 <q>{problem.text}</q>
+                {problem.before && <p className="quiet">Before: “{problem.before}”</p>}
                 {problem.works?.map(({ work, verdict, reason }) => numbers.has(work) && (
                   <p key={work} className="quiet">
                     <button className="cite" data-tip={`${inShort(draft.works[work])}\nClick to see what your papers say about it.`} aria-pressed={chosen?.place === `p${i}/${work}`} onClick={() => choose({ work, place: `p${i}/${work}`, claim: problem.text })}>[{numbers.get(work)}]</button>{" "}

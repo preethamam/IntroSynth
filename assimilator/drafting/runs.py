@@ -11,14 +11,16 @@ from . import local, openrouter
 from .check import cited, clean, plain
 from .closeness import Closeness
 from .edit import problems_of
-from .estimate import CHECK_BATCH, INSTRUCTIONS, REWRITE_READS, REWRITE_THINKING, ROUNDS, checks, estimate, rewrite_words
+from .estimate import CHECK_BATCH, INSTRUCTIONS, PROPOSALS, REWRITE_READS, REWRITE_THINKING, ROUNDS, checks, estimate, rewrite_words
 from .follow import PLAN, Unusable as UnusableChange, change_in_parts, most_given, problems_after, sentences_of, without_copied
 from .original import make_original
 from .parts import Unusable, write_parts
-from .prompts import messages, read_rewritten, rewrite_messages
-from .support import make_supported
+from .prompts import messages, read_rewritten, rewrite_messages, same_messages
+from .support import make_supported, read_same, same_form
 from .writer import SPARE, THINKING, DraftError, body, write
 
+PROPOSED_WORDS = 400  # in one answer of a model on this computer, which gets three sentences at a time
+SAME_WORDS = 150  # to judge one new sentence
 SAVE_EVERY = 5.0  # seconds, so that little is lost if the computer fails
 NEEDS_MARK = ("anthropic/",)  # these reuse the material only if it is marked
 
@@ -202,7 +204,7 @@ class DraftRuns:
         reading = threading.Event()  # the first draft has begun: the others can now reuse what the model has read
 
         def helpers(draft_id, cost):
-            """Two functions that improve the text and add their cost to that of the draft: one has sentences rewritten, one asks about citations.
+            """Three functions that improve the text and add their cost to that of the draft: one has sentences rewritten, one asks about citations, one whether new sentences say the same as the old ones.
             They give None if that is not possible: the draft is then kept as it is."""
             adding = threading.Lock()
 
@@ -217,12 +219,13 @@ class DraftRuns:
                 if self._stop.is_set() or sum(spent) + again > limit:
                     return None
                 try:
-                    content = request(rewrite_messages(chosen), rewrite_words(options["words"]), REWRITE_READS, uuid.uuid4().hex, REWRITE_THINKING)
+                    asked = rewrite_messages(chosen)
+                    content = local.body(asked, PROPOSED_WORDS, thinking=False) if model.get("local") else request(asked, PROPOSALS * rewrite_words(options["words"]), REWRITE_READS, uuid.uuid4().hex, REWRITE_THINKING)
                     result = write(key, content, self._stop, lambda: None, lambda _: None, openrouter.ask)
                 except DraftError:
                     return None
-                add(result, again)
-                return read_rewritten(result["text"]) if result["finish"] == "stop" else None
+                add(result, again / 2)
+                return read_rewritten(result["text"], chosen) if result["finish"] == "stop" else None
 
             def check(content, form, words):
                 if self._stop.is_set() or not here and sum(spent) + checking / 4 > limit:
@@ -236,7 +239,35 @@ class DraftRuns:
                     add(result, checking / 4)
                 return result["text"] if result["finish"] == "stop" else None
 
-            return rewrite, check
+            def same(pairs):
+                if here:  # one at a time, which a small model does best
+                    def one(pair):
+                        verdict = look(pair)
+                        if verdict and verdict[0] and local.is_small(model.get("checker") or model["id"]):  # in a test, this found half of the changed meanings that it had overlooked
+                            back = look(pair[::-1])
+                            return (False, "") if back and not back[0] else verdict
+                        return verdict
+
+                    def look(pair):
+                        try:
+                            result = check_write(key, local.body(same_messages([pair]), SAME_WORDS, same_form(1)), self._stop, lambda: None, lambda _: None, openrouter.ask)
+                        except DraftError:
+                            return None
+                        return read_same(result["text"], 1)[0] if result["finish"] == "stop" else None
+
+                    with ThreadPoolExecutor(4) as threads:
+                        return list(threads.map(one, pairs))
+                nothing = [None] * len(pairs)
+                if self._stop.is_set() or sum(spent) + again / 2 > limit:
+                    return nothing
+                try:
+                    result = write(key, body(model, same_messages(pairs), SAME_WORDS * len(pairs), REWRITE_READS, uuid.uuid4().hex, REWRITE_THINKING), self._stop, lambda: None, lambda _: None, openrouter.ask)
+                except DraftError:
+                    return nothing
+                add(result, again / 2)
+                return read_same(result["text"], len(pairs)) if result["finish"] == "stop" else nothing
+
+            return rewrite, check, same
 
         def in_parts(on_text):
             """A draft by a small model on this computer. It gives the same as write."""
@@ -281,7 +312,7 @@ class DraftRuns:
                 if sum(spent) + expected["cost"] > limit:
                     raise DraftError("Not written, because the drafts before it have used up your spending limit.")
                 if model.get("parts") or change and model.get("local"):
-                    self._finish(project, material, draft_id, in_parts(on_text), known, closeness, options["words"], here, *helpers(draft_id, 0.0), change)
+                    self._finish(project, material, draft_id, in_parts(on_text), known, closeness, options["words"], here, *helpers(draft_id, 0.0), change, free=True)
                     return
                 content = request(change.messages(material) if change else messages(material, options["prompt"], options["words"], number, len(ids), cache=len(ids) > 1 and model["id"].startswith(NEEDS_MARK)), options["words"], sent, session)
                 result = write(key, content, self._stop, reading.set, on_text, openrouter.ask)
@@ -289,7 +320,7 @@ class DraftRuns:
                 if change:
                     project.save_draft(draft_id, cost=result["cost"])
                     result = _applied(change, result)
-                self._finish(project, material, draft_id, result, known, closeness, options["words"], here, *helpers(draft_id, result["cost"]), change)
+                self._finish(project, material, draft_id, result, known, closeness, options["words"], here, *helpers(draft_id, result["cost"]), change, free=bool(model.get("local")))
             except DraftError as error:
                 project.save_draft(draft_id, state="stopped" if self._stop.is_set() else "failed", error=str(error), **({"cost": 0.0} if model.get("local") else {}))
             except Exception as error:
@@ -308,7 +339,7 @@ class DraftRuns:
         finally:
             closeness.close()
 
-    def _finish(self, project, material, draft_id, result, known, closeness, words, here, rewrite, check, change=None):
+    def _finish(self, project, material, draft_id, result, known, closeness, words, here, rewrite, check, same, change=None, free=False):
         project.save_draft(draft_id, text=result["text"], cost=result["cost"])  # it is paid, so keep it whatever happens next
         text, problems = clean(result["text"], known)
         if text:
@@ -319,7 +350,7 @@ class DraftRuns:
             if whole:
                 most, corrected = (None, None) if here else checks(words)
                 text, notes = make_supported(text, material.about, check, local.CHECK_BATCH if here else CHECK_BATCH, most, corrected, skip)
-            text, more = make_original(text, material, closeness, words, rewrite if whole else lambda _: None, notes, skip)
+            text, more = make_original(text, material, closeness, None if free else words, rewrite if whole else lambda _: None, notes, skip, same)
             problems += ([notes[None]] if None in notes else []) + more
             if change:
                 try:

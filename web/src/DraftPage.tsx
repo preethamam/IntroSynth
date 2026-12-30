@@ -18,7 +18,7 @@ interface Model {
   best_value: boolean; // no cheaper model is as good
 }
 
-const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source (at most)", evidence: "What your papers say about the cited works, to check the citations (at most)", checking: "Checking and correcting citations (at most)" };
+const PARTS = { introductions: "Introductions", works: "List of works to cite", prompt: "Your text and the app's rules", draft: "The draft", thinking: "Thinking before writing (at most)", close: "Sentences to rewrite, with their sources (at most)", rewriting: "Rewriting sentences that are too close to a source, and comparing their meaning (at most)", evidence: "What your papers say about the cited works, to check the citations (at most)", checking: "Checking and correcting citations (at most)" };
 
 interface Options {
   where: "online" | "local"; // who writes

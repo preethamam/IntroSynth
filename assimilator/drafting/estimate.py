@@ -6,8 +6,10 @@ TOKENS_PER_WORD = 1.7  # of a draft, with its citations
 THINKING = 10_000  # tokens per draft, for models that think before they write
 INSTRUCTIONS = 1_500  # tokens of the app's own rules
 ROUNDS = 2  # so often, sentences that are too close to a source are rewritten
+PROPOSALS = 3  # for each of these sentences in one round
 REWRITE_READS = 3_000  # tokens per round
 REWRITE_THINKING = 3_000
+SAME_WRITES = 2_000  # tokens per round, to say which new sentences mean the same as the old ones
 CHECK_BATCH = 20  # citations in one question to an online model
 CHECK_READS = 450  # tokens of evidence for each citation
 FIRST = 20  # points of quality below the best model that a first choice may have
@@ -40,11 +42,15 @@ def estimate(model, material, prompt, drafts, words, old=""):
     """The cost of the whole run, and its parts. The tokens are those of one draft, because each draft reads everything again.
     old: the draft that is changed, if it is not a new one."""
     reads = {"introductions": tokens(material.introductions), "works": tokens(material.list), "prompt": tokens(prompt) + INSTRUCTIONS, "old": tokens(old), "close": ROUNDS * REWRITE_READS}
+    paid = not (model.get("local") or model.get("checker"))  # a model on this computer checks for nothing
+    if paid:
+        reads["close"] *= 2  # the meaning of the new sentences is compared with that of the old ones
+    proposals = 1 if model.get("local") else PROPOSALS  # a model on this computer gets only a few sentences at a time, so it needs no more room
     writes = {"draft": math.ceil(words * TOKENS_PER_WORD), "thinking": THINKING if model["thinks"] else 0,
-              "rewriting": ROUNDS * (math.ceil(rewrite_words(words) * TOKENS_PER_WORD) + (REWRITE_THINKING if model["thinks"] else 0))}
+              "rewriting": ROUNDS * (math.ceil(proposals * rewrite_words(words) * TOKENS_PER_WORD) + (SAME_WRITES if paid else 0) + ((1 + paid) * REWRITE_THINKING if model["thinks"] else 0))}
     read, write = price(model, sum(reads.values()))  # the rewriting reads less at a time, so this is on the high side
     fits = sum(reads.values()) + sum(writes.values()) <= model["context"]
-    if not (model.get("local") or model.get("checker")):  # a model on this computer checks for nothing
+    if paid:
         citations, corrected = checks(words)
         questions = math.ceil(citations / CHECK_BATCH)
         reads["evidence"] = 2 * (citations * CHECK_READS + questions * INSTRUCTIONS)  # the second half is for the corrections, which are judged again

@@ -96,7 +96,7 @@ def test_questions_and_answers():
 
 def test_a_note_follows_its_sentence_when_it_is_rewritten():
     material = Material("Other words.", "", 1, 1, [Source(1, "T", "Other words.")])
-    text, problems = make_original("A swapped one [W1].", material, Fake(), 1000, lambda _: {0: "A new one [W1]."}, {"A swapped one [W1].": {"code": "support", "message": "M"}})
+    text, problems = make_original("A swapped one [W1].", material, Fake(), 1000, lambda _: {0: ["A new one [W1]."]}, {"A swapped one [W1].": {"code": "support", "message": "M"}})
     assert text == "A new one [W1]." and problems[0] == {"code": "support", "message": "M", "text": "A new one."}
 
 

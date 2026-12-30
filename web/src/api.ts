@@ -154,7 +154,7 @@ export interface Draft extends Omit<DraftRow, "problems" | "words" | "checking">
   citations: Cited[]; // empty while it is being written
   text: string; // cites works by ID, such as [W12, W40]
   works: Record<string, Work>;
-  problems: { code: string; message: string; text: string; source?: { paper: number; title: string; text: string }; works?: { work: number; verdict: "partly" | "no"; reason: string }[] }[];
+  problems: { code: string; message: string; text: string; before?: string; source?: { paper: number; title: string; text: string }; works?: { work: number; verdict: "partly" | "no"; reason: string }[] }[];
 }
 
 export interface Job {
