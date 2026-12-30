@@ -119,4 +119,6 @@ How to use it: [APP.md](APP.md)
 - [ ] Before each release, test new versions of PaddleOCR-VL and Docling: automatic tests, the 40 checked papers and the installed app. Take them only if the results are at least as good
 - [ ] Test accuracy on at least 100 papers (target: 98%)
 - [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](APP.md#make-the-video-again))
+- [X] **Most important for the README:** say near the top that IntroSynth is for brainstorming ideas, not for plagiarism, and does not replace human thinking ([requirement](REQUIREMENTS.md#most-important-original-text-and-right-citations))
+- [ ] Say the same in the app, before the release
 - [ ] Release `v2.0.0`

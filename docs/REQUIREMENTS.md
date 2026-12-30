@@ -59,6 +59,7 @@ These rules apply to every draft and every version of it, whether an online mode
 - **Checked, not assumed.** Compare every draft with all introductions of the project, for copied passages and for sentences that stay too close to a source. Rewrite such passages and check them again. Show the user what is left; never hide it.
 - **Tested before release.** A way of writing drafts is offered only after a test on real papers shows no copied passages and correct citations.
 - **Honest.** The app can compare only with the texts that it has. Tell the user this, and recommend a plagiarism check of the final text by their university or journal.
+- **A tool for thinking, not for plagiarism.** The README of version 2.0.0 must say, near its top, that IntroSynth was designed for brainstorming and developing ideas, not for plagiarism, and that it does not replace the thinking of the author. The app must say the same.
 
 ### Extraction
 
