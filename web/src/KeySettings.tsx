@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ask, useData } from "./api";
+import { Setting } from "./Setting";
 import { sure } from "./sure";
 
 interface KeyState {
@@ -27,32 +28,28 @@ export function KeySettings() {
     setBusy(false);
   };
 
+  if (state.saved)
+    return (
+      <Setting label="OpenRouter key" hint={`For online models, which you pay there. Your key ends in ${state.ending} and is in the password store of this computer.`} error={note}>
+        <button type="button" data-tip="Delete the key from this computer. You can't use online models without one." onClick={async () => { if (await sure("Remove the key from this computer?", "Remove")) await send("DELETE"); }} disabled={busy}>
+          Remove
+        </button>
+      </Setting>
+    );
   return (
-    <form className="panel" onSubmit={(event: FormEvent) => { event.preventDefault(); void send("PUT", { key }); }}>
-      {state.saved ? (
-        <div className="row">
-          <span>Your key is saved. It ends in {state.ending}.</span>
-          <button type="button" data-tip="Delete the key from this computer. You can't use online models without one." onClick={async () => { if (await sure("Remove the key from this computer?", "Remove")) await send("DELETE"); }} disabled={busy}>
-            Remove
-          </button>
-          <p className="quiet below">Used only to write drafts with online models, which you pay directly to OpenRouter. The key is in the password store of your computer.</p>
-        </div>
-      ) : (
-        <>
-          <label>
-            OpenRouter key
-            <span className="row">
-              <input className="grow" type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} placeholder="sk-or-…" data-tip="Paste the key that you made at OpenRouter" aria-describedby="key-hint" required maxLength={300} />
-              <button className="main" disabled={busy} data-tip="Check the key and save it">{busy ? "Checking…" : "Save key"}</button>
-            </span>
-          </label>
-          <p className="quiet" id="key-hint">
-            Needed only to write drafts with online models. OpenRouter gives access to many models with one account, and you pay it directly. Make a key at{" "}
-            <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" data-tip="Open this page in your browser">openrouter.ai/keys</a>, and give it a spending limit there. The app keeps it in the password store of your computer.
-          </p>
-        </>
-      )}
-      {note && <p className="error" role="alert">{note}</p>}
+    <form onSubmit={(event: FormEvent) => { event.preventDefault(); void send("PUT", { key }); }}>
+      <Setting
+        below
+        id="openrouter"
+        label="OpenRouter key"
+        error={note}
+        hint={<>
+          Only for online models, which you pay there. Make a key at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" data-tip="Open this page in your browser">openrouter.ai/keys</a> and give it a spending limit. The app keeps it in the password store of this computer.
+        </>}
+      >
+        <input className="grow" id="openrouter" type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} placeholder="sk-or-…" data-tip="Paste the key that you made at OpenRouter" aria-describedby="openrouter-hint" required maxLength={300} />
+        <button className="main" disabled={busy} data-tip="Check the key and save it">{busy ? "Checking…" : "Save key"}</button>
+      </Setting>
     </form>
   );
 }

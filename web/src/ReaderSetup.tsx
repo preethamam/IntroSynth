@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, type System, useData } from "./api";
+import { Setting } from "./Setting";
 import { sure } from "./sure";
 
 /** Shows how the installation of the reading tools is going. The app starts it by itself. */
@@ -27,11 +28,9 @@ export function ReaderSetup({ repair = false }: { repair?: boolean }) {
   const failed = parts.some((part) => part.state === "failed");
   if (!active && !error && !failed && (system.docling || system.paddle)) {
     return repair ? (
-      <div className="row">
-        <button data-tip="Download and install the reading tools again" onClick={async () => { if (await sure("Download and install the reading tools again? This takes several minutes. Your projects stay as they are.", "Repair")) await send("reader?again=true"); }}>Repair</button>
-        <span className="quiet">Only if papers can't be read: installs the reading tools again.</span>
-        {problem && <span className="error" role="alert">{problem}</span>}
-      </div>
+      <Setting label={<>{([["PaddleOCR-VL", system.paddle], ["Docling", system.docling]] as const).map(([name, there]) => <span key={name} className="tool">{name} <span className={there ? "tag good" : "tag"}>{there ? "Ready" : "Not installed"}</span></span>)}</>} hint="They read your PDFs. PaddleOCR-VL is more accurate, Docling is faster. Repair only if papers can't be read." error={problem}>
+        <button type="button" data-tip="Download and install the reading tools again" onClick={async () => { if (await sure("Download and install the reading tools again? This takes several minutes. Your projects stay as they are.", "Repair")) await send("reader?again=true"); }}>Repair</button>
+      </Setting>
     ) : null;
   }
   return (
@@ -39,7 +38,7 @@ export function ReaderSetup({ repair = false }: { repair?: boolean }) {
       <h2>{active ? "Getting ready" : stopped ? "The installation was stopped" : "The installation is not complete"}</h2>
       <p>
         {active
-          ? "The app is installing its reading tools. This happens only once and takes about 15 minutes, or longer with a slow internet connection. You don't need to do anything, and you can already make a project below."
+          ? "The app is installing its reading tools. This happens only once and takes about 15 minutes, or longer with a slow internet connection. You don't need to do anything, and you can already make a project."
           : "The app needs its reading tools to read papers. Check your internet connection, then try again. It continues where it stopped."}
       </p>
       <ul>

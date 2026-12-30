@@ -184,6 +184,8 @@ You can also copy the text and paste it into your document. **References** above
 
 ## Settings
 
+Changes are saved by themselves and apply to all projects.
+
 - **Email for Crossref** (optional): Crossref answers faster if it has a contact address. The address goes only to Crossref.
 - **Processor use:** 80% unless you change it.
 - **Highest cost of one run of drafts:** the app does not start a run whose estimated cost is higher.

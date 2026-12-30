@@ -127,4 +127,5 @@ How to use it: [app.md](app.md)
 - [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](app.md#make-the-video-again))
 - [X] **Most important for the README:** say near the top that IntroSynth is for brainstorming ideas, not for plagiarism, and does not replace human thinking ([requirement](requirements.md#most-important-original-text-and-right-citations))
 - [X] Support the user's own thinking in the app by useful features, not by reminders: fields for the gap and the main argument, questions to think about, and a list of what is still open at the export
+- [ ] Change the version from `2.0.0.dev0` to `2.0.0` in `assimilator/__init__.py`, then build the setup file. Settings shows this number, and the updates compare it with the tag of the release
 - [ ] Release `v2.0.0`

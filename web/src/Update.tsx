@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, useData } from "./api";
+import { Setting } from "./Setting";
 import { recall, remember } from "./view";
 
 interface Update {
@@ -36,7 +37,6 @@ export function UpdateNote({ settings = false }: { settings?: boolean }) {
     setBusy(true);
     try {
       setData(await ask<Update>(`update/${what}`, "POST"));
-      if (what === "look") setNote("");
     } catch (problem) {
       setNote((problem as Error).message);
     }
@@ -51,23 +51,28 @@ export function UpdateNote({ settings = false }: { settings?: boolean }) {
 
   if (!update.new)
     return settings ? (
-      <div className="row">
-        <button type="button" disabled={busy} data-tip="Ask GitHub, where the app is published, for a newer version" onClick={() => send("look")}>{busy ? "Looking…" : "Look for a new version"}</button>
-        <span className="quiet">You have version {update.version}.{update.looked && " There is no newer one."}</span>
-        {problem && <span className="error" role="alert">{problem}</span>}
-      </div>
+      <Setting label={`Version ${update.version}`} hint={update.looked ? "There is no newer version." : "The app has not looked for a newer version yet."} error={problem}>
+        <button type="button" disabled={busy} data-tip="Ask GitHub, where the app is published, for a newer version" onClick={() => send("look")}>{busy ? "Looking…" : "Look now"}</button>
+      </Setting>
     ) : null;
   if (!settings && !update.loading && !update.ready && later?.version === update.new && Date.now() - later.at < WEEK) return null;
-  return (
-    <div className={settings ? "row" : "notice good row update"} role="status">
-      <span>{update.ready ? `IntroSynth ${update.new} is ready to install.` : update.loading ? `Downloading IntroSynth ${update.new}: ${update.percent}%` : `A new version of IntroSynth is available: ${update.new}`}</span>
+  const text = update.ready ? `IntroSynth ${update.new} is ready to install.` : update.loading ? `Downloading IntroSynth ${update.new}: ${update.percent}%` : `A new version of IntroSynth is available: ${update.new}`;
+  const buttons = (
+    <>
       {update.ready ? (
         <button type="button" className="main" disabled={busy} data-tip="The app closes, installs the new version in about a minute and opens again. Your projects stay as they are." onClick={() => send("restart")}>Install and restart</button>
       ) : update.can_install ? (
         !update.loading && <button type="button" className="main" disabled={busy} data-tip="Download the new version. You can go on working and install it when you like." onClick={() => send("load")}>Update</button>
       ) : null}
       {update.page && <a className="button" href={update.page} target="_blank" rel="noreferrer" data-tip="Open the page of this version in your browser">{update.can_install ? "What is new" : "Get it"}</a>}
-      {!settings && !update.loading && !update.ready && <button type="button" data-tip="Hide this for a week. You also find it in the settings." onClick={wait}>Later</button>}
+    </>
+  );
+  if (settings) return <Setting label={`Version ${update.version}`} hint={text} error={problem}>{buttons}</Setting>;
+  return (
+    <div className="notice good row update" role="status">
+      <span>{text}</span>
+      {buttons}
+      {!update.loading && !update.ready && <button type="button" data-tip="Hide this for a week. You also find it in the settings." onClick={wait}>Later</button>}
       {problem && <span className="error" role="alert">{problem}</span>}
     </div>
   );
