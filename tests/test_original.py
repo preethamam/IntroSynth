@@ -1,4 +1,5 @@
 """The check that a draft is original, with a made-up comparison and made-up answers. No test here may reach the network or a paid model."""
+import json
 import threading
 
 import pytest
@@ -9,7 +10,7 @@ from assimilator.drafting.material import Material, Source, collect
 from assimilator.drafting.original import ROUNDS_HERE, Case, acceptable, make_original, places, subject_of
 from assimilator.drafting.prompts import REWRITE, WORDINGS, read_rewritten, rewrite_messages, same_messages
 from assimilator.drafting.runs import DraftRuns
-from assimilator.drafting.support import read_same, same_form
+from assimilator.drafting.support import read_same, read_slips, same_form
 from assimilator.settings import Settings
 from test_drafting import library, project, store  # noqa: F401
 from test_writing import MODEL, OPTIONS
@@ -106,6 +107,10 @@ def test_question_and_answer():
     chosen = [Case(3, "A", "B"), Case(5, "C", "D")]
     assert read_rewritten("Here they are:\n\n1: New: with a colon [W1].\n**2:** Other [W2].\n7: No.", chosen) == {3: ["New: with a colon [W1]."], 5: ["Other [W2]."]}
     assert read_rewritten("1a: One.\n1b: Two.\n2 a: B. Three.\n2b) (c) no\n**2c**: A. Four.\n2d: A cat.", chosen) == {3: ["One.", "Two."], 5: ["Three.", "Four.", "A cat."]}
+    slips = lambda slip, meant, text: read_slips(json.dumps({"1": {"slip": slip, "meant": meant}}), [text])[0]
+    assert slips("repair prompts", "prompt repair", "One must repair prompts.") == "repair prompts" and slips("costume", "custom", "Costume images help.") == "costume"
+    assert not any((slips("", "", "All is well."), slips("attractive", "popular", "It is attractive."), slips("multi-branched", "multibranched", "A multi-branched crack."), slips("recently have", "have recently", "They recently have grown."), slips("prompts", "prompt", "It is not there.")))
+    assert read_slips("no JSON", ["A.", "B."]) == ["", ""]
     assert "Old: A.\nNew: B." in same_messages([("A.", "B.")])[1]["content"] and list(same_form(2)["properties"]) == ["1", "2"]
     assert read_same('{"1": {"differs": "Nothing.", "same": "yes"}, "2": {"differs": "Bridges.", "same": "no"}, "3": "?"}', 4) == [(True, "Nothing."), (False, "Bridges."), None, None]
 

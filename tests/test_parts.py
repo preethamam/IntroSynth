@@ -4,7 +4,7 @@ import json
 import pytest
 
 from assimilator.drafting.material import collect
-from assimilator.drafting.parts import ALIKE, CONTRIBUTIONS, GAP, NO_CONTRIBUTIONS, PART, Unusable, faults, write_parts
+from assimilator.drafting.parts import ALIKE, CONTRIBUTIONS, GAP, NO_CONTRIBUTIONS, PART, Unusable, faults, names_contributions, write_parts
 from assimilator.drafting.runs import DraftRuns
 from assimilator.drafting.style import with_style
 from test_drafting import library, project, store  # noqa: F401
@@ -26,7 +26,7 @@ class Model:
 
     def __call__(self, rules, task, form, length=0):
         if form and "related" in form["properties"]:
-            return json.dumps({"subject": "Cracks.", "wishes": "", "contributions": self.contributions, "related": THEMES})
+            return json.dumps({"subject": "Cracks.", "wishes": "", "contributions": ["test a new drill on steel"] if self.contributions else ["My topic"], "related": THEMES})
         if form:
             return json.dumps({name: self.place for name in form["required"]})
         assert rules == PART
@@ -41,7 +41,7 @@ def material(project):  # noqa: F811
     return found
 
 
-def write(material, model, request="My topic"):
+def write(material, model, request="My topic: I look at old steel. We test a new drill on steel."):
     return write_parts(material, request, 1000, model, alike, lambda _: None)
 
 
@@ -57,6 +57,13 @@ def test_every_part_has_its_own_task(material):
 def test_without_contributions_the_user_is_asked_for_them(material):
     text = write(material, Model(contributions=False))
     assert text.endswith(NO_CONTRIBUTIONS) and len(text.split("\n\n")) == 4
+
+
+def test_a_topic_is_no_contribution():
+    request = "Write an introduction on cracks in old bridges.\n\nMy paper's topic: drawing cracks as graphs, so that they can be checked.\nMy main contributions:"
+    assert not names_contributions(["drawing cracks as graphs, so that they can be checked"], request) and not names_contributions(["My main contributions:"], request)
+    assert not names_contributions(["a new method that nobody asked for"], request) and not names_contributions([], request)
+    assert names_contributions(["A public set of labelled photographs."], f"{request} a public set of labelled photographs")
 
 
 def test_a_part_that_repeats_or_cites_nothing_is_written_again(material):
@@ -119,7 +126,7 @@ def test_a_run_in_parts(project, material):  # noqa: F811
     for stop_at, state, sentences in ((99, "done", 4), (3, "stopped", 2)):
         model.tasks.clear()
         runs = DraftRuns(None, lambda _: Alike(), Writer)
-        [draft_id] = runs.start("p", project, material, {**MODEL, "local": True, "parts": True}, {**OPTIONS, "drafts": 1}, "", 5.0)
+        [draft_id] = runs.start("p", project, material, {**MODEL, "local": True, "parts": True}, {**OPTIONS, "drafts": 1, "prompt": "We test a new drill on steel."}, "", 5.0)
         runs.wait(20)
         draft = project.draft(draft_id)
         assert (draft["state"], draft["text"].count("Sentence"), draft["cost"]) == (state, sentences, 0.0)

@@ -62,7 +62,7 @@ class Jobs:
             with open(self.library.path(project_id).with_suffix(".log"), "a", encoding="utf-8") as log:
                 self.extract(
                     folder, project, mode, settings=settings, log=log, stop=self._stop,
-                    on_start=lambda total: self._set(total=total, message="Starting the reader" if total else "All papers are already read"),
+                    on_start=lambda total: self._set(total=total, message="Starting the reader" if total else "All papers have already been read"),
                     on_result=lambda result, done, total: self._set(done=done, total=total, message=result.file))
                 if not self._stop.is_set():
                     self._set(step="linking", message="Linking the citations")

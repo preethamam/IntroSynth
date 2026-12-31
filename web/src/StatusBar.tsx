@@ -43,8 +43,8 @@ export function StatusBar({ project, projects, job }: { project?: ProjectSummary
       <span className="here" id="status-here" />
       {computer && (
         <span className="computer">
-          <span data-tip={`How busy the processor is, with all programs. It has ${computer.threads} threads.`}>Processor {Math.round(computer.cpu)}%</span>
-          <span data-tip="Memory in use, by all programs">Memory {gigabytes(computer.memory_used)} of {gigabytes(computer.memory)} GB</span>
+          <span data-tip={`How busy all programs together keep the processor. It has ${computer.threads} threads.`}>Processor {Math.round(computer.cpu)}%</span>
+          <span data-tip="Memory used by all programs">Memory {gigabytes(computer.memory_used)} of {gigabytes(computer.memory)} GB</span>
           {cards.length > 0 && (
             <span data-tip={cards.map((card) => `Card ${card.number}: ${card.load}% busy, ${gigabytes(card.used)} of ${gigabytes(card.memory)} GB in use`).join("\n")}>
               {cards.length === 1 ? "Graphics card" : `${cards.length} graphics cards`} {Math.round(cards.reduce((sum, card) => sum + card.load, 0) / cards.length)}%
@@ -57,7 +57,7 @@ export function StatusBar({ project, projects, job }: { project?: ProjectSummary
 }
 
 /** Whether the changes of a text that is open for editing are saved. */
-export const Saved = ({ yes }: { yes: boolean }) => <span className={yes ? undefined : "unsaved-text"} data-tip={yes ? "You have not changed anything yet" : "Press Save changes to keep them. Until then the app remembers them, also when you close it."}>{yes ? "No changes" : "Changes not saved"}</span>;
+export const Saved = ({ yes }: { yes: boolean }) => <span className={yes ? undefined : "unsaved-text"} data-tip={yes ? "You have not changed anything yet" : "Press Save changes to keep them. Until then the app remembers them, even when you close it."}>{yes ? "No changes" : "Changes not saved"}</span>;
 
 /** What the open page adds to the status bar. */
 export function StatusHere({ children }: { children: ReactNode }) {

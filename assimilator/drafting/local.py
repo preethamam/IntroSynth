@@ -232,7 +232,7 @@ class LocalWriter:
             raise
         if self._stop.is_set() or not any(started):
             self.close()
-            raise DraftError("Stopped before it was begun." if self._stop.is_set() else "The model could not be started. Close other programs that use the graphics card, then try again.")
+            raise DraftError("Stopped before it began." if self._stop.is_set() else "The model could not be started. Close other programs that use the graphics card, then try again.")
         return self
 
     def __exit__(self, *_):

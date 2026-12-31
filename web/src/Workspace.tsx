@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ask, type Category, type DraftList, type Job, type Mode, type Project, type System, useData } from "./api";
 import { Divider } from "./Divider";
 import { DraftPage } from "./DraftPage";
@@ -8,10 +8,10 @@ import { PapersPanel } from "./PapersPanel";
 import { ProjectMenu } from "./ProjectMenu";
 import { barOf, Overview } from "./ProjectPage";
 import { Review } from "./Review";
-import { recall, remember, sorted } from "./view";
+import { recall, remember, sorted, whereFrom } from "./view";
 
 export type Layout = "both" | "text" | "pdf";
-const LAYOUTS: [Layout, string, IconName][] = [["pdf", "Show only the PDF", "pdf"], ["both", "Show the PDF and the text", "both"], ["text", "Show only the text", "text"]];
+const LAYOUTS: [Layout, string, IconName][] = [["pdf", "Show PDF only", "pdf"], ["both", "Show PDF and text", "both"], ["text", "Show text only", "text"]];
 
 interface Props {
   id: string;
@@ -50,7 +50,9 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
   const [chosenMode, setMode] = useState(recall<Mode>(`mode:${id}`));
   const [panel, setPanel] = useState(recall<boolean>("panel") ?? window.innerWidth >= 1000);
   const [width, setWidth] = useState(recall<number>("panel:width") ?? 250);
-  const [layout, setLayout] = useState(recall<Layout>("layout") ?? "both");
+  const [layout, setLayout] = useState(recall<Layout>("layout") ?? "both"); // of the papers
+  const [draftLayout, setDraftLayout] = useState<Layout>("text"); // a draft opens as text, and a click on a citation adds the PDF
+  useLayoutEffect(() => setDraftLayout("text"), [draft]);
   const [outline, setOutline] = useState<HTMLElement | null>(null);
   const [note, setNote] = useState("");
   const mine = job.project === id;
@@ -93,7 +95,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
     ? mine ? "The papers are being read now." : "Another project is being processed. Wait until it is finished."
     : !project.folder_found ? "The folder with the PDFs was not found."
     : installing ? "The app is still installing its reading tools."
-    : cannotRead ? "The reading tools are not installed. See the Projects page."
+    : cannotRead ? "The reading tools are not installed. See the All projects page."
     : "";
   const papersToRead = project.waiting > 0 ? `\nPapers not read yet: ${project.waiting}` : "";
   const work = {
@@ -119,7 +121,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
               <Icon name="pane" />
             </button>
           )}
-          {paper !== undefined &&
+          {paper !== undefined && project.subjects.length === 0 &&
             (active ? (
               <>
                 <span className="doing" data-tip={job.message}>
@@ -140,7 +142,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
             ))}
         </div>
         <div className="row name">
-          <h1 data-tip={`${project.name}\n${project.folder}`}>{project.name}</h1>
+          <h1 data-tip={`${project.name}\n${whereFrom(project)}`}>{project.name}</h1>
           <ProjectMenu
             project={project}
             done={(problem, gone) => {
@@ -155,7 +157,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
           {item !== undefined && (
             <div className="switch" role="group" aria-label="Layout">
               {LAYOUTS.map(([name, title, icon]) => (
-                <button key={name} className="plain" data-tip={title} aria-label={title} aria-pressed={layout === name} onClick={() => { setLayout(name); remember("layout", name); }}>
+                <button key={name} className="plain" data-tip={title} aria-label={title} aria-pressed={(draft === undefined ? layout : draftLayout) === name} onClick={() => { if (draft !== undefined) return setDraftLayout(name); setLayout(name); remember("layout", name); }}>
                   <Icon name={icon} />
                 </button>
               ))}
@@ -171,7 +173,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
       <div className="columns" style={{ "--papers": `${width}px` } as React.CSSProperties}>
         {panel && (
           <>
-            <PapersPanel project={project} drafts={list} draft={draft} tab={tab} paper={paper} hide={() => show(false)} outline={setOutline} />
+            <PapersPanel project={project} drafts={list} draft={draft} tab={tab} paper={paper} openDraft={() => setDraftLayout("text")} hide={() => show(false)} outline={setOutline} />
             <Divider label="Width of the list of papers" value={width} least={170} most={480} step={20} from={(x, box) => x - box.left} change={(value) => { setWidth(value); remember("panel:width", value); }} />
           </>
         )}
@@ -181,7 +183,7 @@ export function Workspace({ id, tab, item, job, refreshJob, changed }: Props) {
           draft === undefined ? (
             <DraftPage project={project} list={list} refresh={refreshDrafts} />
           ) : row ? (
-            <DraftView key={draft} project={project} row={row} versions={list!.drafts.filter((one) => one.family === row.family).sort((a, b) => a.version - b.version)} busy={list!.busy} layout={layout} stopping={Boolean(list?.stopping)} refresh={refreshDrafts} />
+            <DraftView key={draft} project={project} row={row} versions={list!.drafts.filter((one) => one.family === row.family).sort((a, b) => a.version - b.version)} busy={list!.busy} layout={draftLayout} setLayout={setDraftLayout} stopping={Boolean(list?.stopping)} refresh={refreshDrafts} />
           ) : (
             <main className="page">{list && <p>This draft was deleted.</p>}</main>
           )

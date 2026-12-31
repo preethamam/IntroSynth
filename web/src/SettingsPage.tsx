@@ -85,7 +85,7 @@ export function SettingsPage() {
     <main className="page settings">
       <header className="row">
         <h1>Settings</h1>
-        <span className="quiet">For all projects. Changes are saved by themselves.</span>
+        <span className="quiet">For all projects. Changes are saved automatically.</span>
         <span className="quiet push" role="status">{note === "saving" ? "Saving…" : note === "saved" ? "✓ Saved" : ""}</span>
       </header>
       <div className="groups">
@@ -116,7 +116,7 @@ export function SettingsPage() {
               <select {...field("updates")} value={form.updates} data-tip="What the app does when there is a new version" onChange={(event) => change("updates", event.target.value as Preferences["updates"])}>
                 <option value="ask">Tell me</option>
                 <option value="auto">Install when I close the app</option>
-                <option value="off">Do not look</option>
+                <option value="off">Don't look</option>
               </select>
             </Setting>
             <UpdateNote settings />

@@ -58,7 +58,7 @@ export function FollowUp({ project, draft, picked, clear, busy, refresh }: Props
   }, [address, text, first, last, again]);
 
   const model = offer?.models.find((one) => one.id === name && one.fits) ?? offer?.models.find((one) => one.fits);
-  const obstacle = !text ? "Write first what should be different"
+  const obstacle = !text ? "First write what should be different"
     : busy ? "Drafts are being written. Wait until they are finished."
     : !offer ? "The app is working out the cost"
     : offer.papers === 0 ? "No paper is ready"

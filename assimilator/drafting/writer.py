@@ -13,7 +13,7 @@ SPARE = 1.5  # a draft may become this much longer than planned
 LEVELS = ("google/",)  # these take no limit for thinking, only a level: with a limit, they can think until no room is left for the draft
 MESSAGES = {
     401: "OpenRouter does not accept your key any more. Save a new one in the settings.",
-    402: "Your OpenRouter account has not enough credit for this draft.",
+    402: "Your OpenRouter account does not have enough credit for this draft.",
     403: "OpenRouter refused the request. Your key may have reached its spending limit, or the model may not be allowed for it.",
     404: "No company offers this model under the app's conditions: not to collect your data, and not to cost more than shown. Choose another model.",
     408: "The model took too long to answer.", 429: "The model is overloaded.", 502: "The model is not working at the moment.",

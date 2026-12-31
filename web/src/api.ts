@@ -33,7 +33,8 @@ export interface PaperRow {
 export interface ProjectSummary {
   id: string;
   name: string;
-  folder: string;
+  folder: string; // empty for a combined project
+  subjects: { name: string; folder: string }[]; // of a combined project; empty for others
   mode: Mode;
   unfinished: boolean;
   place: Place;
@@ -148,6 +149,7 @@ export interface Problem {
   code: string;
   message: string;
   text: string; // the sentence without its citations, or empty
+  kept?: boolean; // the user has looked at it and keeps the sentence
   level?: number | null; // null: not about closeness
   sentence?: number | null; // its number in the text
   wordings?: Wording[]; // missing: nobody has looked for them yet
@@ -155,7 +157,7 @@ export interface Problem {
   asked?: Partial<Record<Wording["tone"], "close" | "meaning">>; // why a tone is missing although a model has looked for it
   before?: string;
   source?: { paper: number; title: string; text: string };
-  works?: { work: number; verdict: "partly" | "no"; reason: string }[];
+  works?: { work: number; verdict: "yes" | "partly" | "no"; reason: string }[];
 }
 
 /** A citation in a draft: one work and the sentence that cites it */

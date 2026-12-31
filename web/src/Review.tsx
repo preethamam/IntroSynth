@@ -195,7 +195,7 @@ export function Review({ project, tab, paper: paperId, job, layout, outline, cha
                   <button className="main" data-tip="Keep your version of the text. The citations are linked again." onClick={async () => (await change({ text: draft })) && endEdit()}>
                     Save changes
                   </button>
-                  <button onClick={endEdit} data-tip="Close without saving. Your changes are lost.">Cancel</button>
+                  <button onClick={endEdit} data-tip="Close without saving. Your changes will be lost.">Cancel</button>
                   <span className="quiet" id="edit-hint">Leave an empty line between paragraphs.</span>
                 </>
               ) : (

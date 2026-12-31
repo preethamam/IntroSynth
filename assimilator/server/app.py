@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ..combine import behind, combine, pdf_path, subjects
 from ..drafting.local import Downloads
 from ..drafting.runs import DraftRuns
 from ..drafting.strongest import AUTOMATIC, CHOICES
@@ -37,6 +38,16 @@ HOSTS = ("127.0.0.1", "localhost")
 class NewProject(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     folder: str
+
+
+class Part(BaseModel):
+    project: str = Field(max_length=200)
+    draft: int | None = None  # only the papers behind this draft; None: all that are ready
+
+
+class Combination(BaseModel):
+    name: str = Field(min_length=1, max_length=100, pattern=r"\S")
+    parts: list[Part] = Field(min_length=2, max_length=10)
 
 
 class Folder(BaseModel):
@@ -141,7 +152,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None, updates=None):
             answer.set_cookie(COOKIE, key, httponly=True, samesite="strict")
             return answer
         if not secrets.compare_digest(request.cookies.get(COOKIE, ""), key):
-            return HTMLResponse("<p>Please open the app from its own icon or command.</p>", 403)
+            return HTMLResponse("<p>Open the app from its own icon or command.</p>", 403)
         origin = request.headers.get("origin")
         if request.method != "GET" and origin and origin != f"http://{request.headers['host']}":
             return JSONResponse({"detail": "Unknown origin"}, 403)
@@ -169,7 +180,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None, updates=None):
         papers = [{**paper, "category": category(paper)} for paper in papers]
         info = project.info()
         counts = {name: sum(paper["category"] == name for paper in papers) for name in ("review", "ready", "failed", "excluded")}
-        return {"id": project_id, "name": info.get("name", project_id), "folder": info.get("folder", ""), "mode": info.get("mode", "auto"), "unfinished": bool(info.get("unfinished")),
+        return {"id": project_id, "name": info.get("name", project_id), "folder": info.get("folder", ""), "subjects": subjects(info), "mode": info.get("mode", "auto"), "unfinished": bool(info.get("unfinished")),
                 "place": info.get("place", ""), "changed": int(info["changed"]), "counts": counts, "papers": papers}
 
     def not_running(project_id):
@@ -314,9 +325,38 @@ def create_app(library, key, jobs=None, models=None, drafts=None, updates=None):
             raise HTTPException(400, "There are no PDF files in this folder. Files in subfolders are not used.")
         return {"id": library.create(new.name.strip() or folder.name, folder)}
 
+    @app.post("/api/combine")
+    def combine_projects(new: Combination):
+        """Make one project from the ready papers of several."""
+        if len({part.project for part in new.parts}) < len(new.parts):
+            raise HTTPException(400, "Choose each project once.")
+        parts = []
+        for part in new.parts:
+            found, about = project_of(part.project), summary(part.project)
+            if jobs.state().get("active") and jobs.state()["project"] == part.project:
+                raise HTTPException(409, f"“{about['name']}” is being processed. Wait until it is finished, or stop it.")
+            ready = [paper["id"] for paper in about["papers"] if paper["category"] == "ready"]
+            if part.draft is not None:
+                draft = found.draft(part.draft)
+                if draft is None or not draft["text"].strip():
+                    raise HTTPException(409, f"The draft of “{about['name']}” was not found. Choose again.")
+                ready = behind(found, draft["text"], ready)
+            if not ready:
+                raise HTTPException(409, f"“{about['name']}” has no ready papers. Read and review them first, or leave this project out.")
+            parts.append((found, ready))
+        project_id = library.create(new.name.strip(), "")
+        try:
+            combine(library.get(project_id), parts)
+        except Exception:
+            library.delete(project_id)  # no half project
+            raise
+        return {"id": project_id}
+
     @app.get("/api/projects/{project_id}")
     def project(project_id: str):
         result = summary(project_id)
+        if result["subjects"]:  # its papers were read in other projects
+            return {**result, "folder_found": True, "waiting": 0}
         folder = Path(result["folder"])
         known = {paper["file"] for paper in result["papers"]}
         return {**result, "folder_found": folder.is_dir(), "waiting": sum(path.name not in known for path in find_papers(folder)) if folder.is_dir() else 0}
@@ -355,13 +395,15 @@ def create_app(library, key, jobs=None, models=None, drafts=None, updates=None):
 
     @app.post("/api/projects/{project_id}/run")
     def run(project_id: str, options: Run):
+        if subjects(project_of(project_id).info()):
+            raise HTTPException(409, "This project was combined from others. Its papers are read in those.")
         if not Path(project_of(project_id).info().get("folder", "")).is_dir():
             raise HTTPException(400, "The folder with the PDFs was not found. Was it moved or renamed?")
         settings = Settings.load()
         if setup.state()["active"]:
             raise HTTPException(409, "The reading tools are still being installed. You can start when they are ready.")
         if not settings.has_docling() and not settings.has_paddle(bool(settings.usable_gpus())):
-            raise HTTPException(409, "The reading tools are not installed yet. Press Try again on the Projects page.")
+            raise HTTPException(409, "The reading tools are not installed yet. Press Try again on the All projects page.")
         drafts.give_way()  # the readers need the graphics cards
         try:
             jobs.start(project_id, options.mode)
@@ -418,7 +460,7 @@ def create_app(library, key, jobs=None, models=None, drafts=None, updates=None):
     @app.get("/api/projects/{project_id}/papers/{paper_id}/pdf")
     def pdf(project_id: str, paper_id: int):
         project = project_of(project_id)
-        path = Path(project.info().get("folder", "")) / paper_of(project, paper_id)["file"]
+        path = pdf_path(project.info(), paper_of(project, paper_id)["file"])
         if not path.is_file():
             raise HTTPException(404, "The PDF was not found. Was it moved or renamed?")
         return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")

@@ -1,6 +1,6 @@
 # Extraction engine
 
-The engine reads a folder of PDFs, extracts each introduction, and marks the ones that need checking. It has no graphical interface yet, so for now it runs from a terminal. Accuracy figures are in [extraction-results.md](extraction-results.md).
+The engine reads a folder of PDFs, extracts each introduction, and marks the ones that need checking. [The app](app.md) runs it when you press **Start**. You can also run it from a terminal, as described here. Accuracy figures are in [extraction-results.md](extraction-results.md).
 
 ## Set up
 

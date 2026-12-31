@@ -51,6 +51,9 @@ Start with why the subject matters. Group the related work by approach, and comp
 My paper's topic:
 My main contributions:`;
 
+/** The request to begin with. A combined project names its subjects. */
+const promptFor = ({ subjects }: Project) => subjects.length < 2 ? PROMPT : PROMPT.replace("on the subject of these papers", `that brings these subjects together: ${subjects.map(({ name }) => name).join("; ")}`);
+
 /** What the model gets: the request and the user's own ideas, if there are any. */
 function whole({ prompt, gap, argument }: Options) {
   const ideas = [
@@ -78,7 +81,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
   useKeptScroll(`scroll:${id}/drafts`, true, box);
   const here = useLocalModels();
   const { data: key } = useData<{ saved: boolean }>("openrouter/key");
-  const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: PROMPT, gap: "", argument: "", questions: true, styled: true, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
+  const [options, setOptions] = useState<Options>({ where: "online", model: "", here: "", prompt: promptFor(project), gap: "", argument: "", questions: true, styled: true, drafts: 3, words: 2000, ...recall<Partial<Options>>(`draft-options:${id}`) });
   const { data: system } = useData<System>("system");
   const citations = options.citations ?? system?.preferences.citations ?? "auto";
   const [style, setStyle] = useState<Style | null>(null);
@@ -211,7 +214,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
           </label>
         </div>
         <p className="quiet" id="size-hint">Several drafts let you compare and choose. The length is a goal; a draft can be shorter or longer. {local ? "More drafts and longer ones take more time." : "More drafts and longer ones cost more."}</p>
-        <p className="quiet" id="citations-hint">“Only the strongest” keeps the works that fit a claim best by what your papers say about them, usually one or two. The settings have the choice for new projects.</p>
+        <p className="quiet" id="citations-hint">“Only the strongest” keeps the works that fit a claim best by what your papers say about them, usually one or two. You can set the choice for new projects in the settings.</p>
         <label className="check">
           <input type="checkbox" checked={options.questions} data-tip="After the writing, the model looks for open points in the draft that only you can decide" aria-describedby="questions-hint" onChange={(event) => change({ questions: event.target.checked })} />
           <span>Also suggest a few questions to think about</span>
@@ -256,7 +259,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
         <section className="panel">
           <h2>Model</h2>
           <p className="quiet">
-            {level === 0 ? "These are good models for their price, within your limit." : "Click a column title to sort."} Quality is a general score, the Intelligence Index of Artificial Analysis; there is no current public ranking for writing introductions.
+            {level === 0 ? "These models are good for their price and within your limit." : "Click a column title to sort."} Quality is a general score, the Intelligence Index of Artificial Analysis; there is no current public ranking for writing introductions.
           </p>
           <table className="models">
             <thead>
@@ -297,7 +300,7 @@ export function DraftPage({ project, list, refresh }: { project: Project; list: 
               </button>
             )}
             {level > 0 && (
-              <button type="button" onClick={() => show(0)} data-tip="Show only good models for their price">
+              <button type="button" onClick={() => show(0)} data-tip="Show only the models that are good for their price">
                 Show only the first choices
               </button>
             )}

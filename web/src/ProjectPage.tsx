@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { type Category, type Job, LIST_HINTS, LISTS, type Mode, type PaperRow, type Project, type System } from "./api";
-import { recall, startRound, useKeptScroll } from "./view";
+import { recall, startRound, useKeptScroll, whereFrom } from "./view";
 
 const MODES: Record<Mode, string> = { auto: "Automatic", best: "Best accuracy", faster: "Faster" };
 const HINTS: Record<Mode, string> = {
@@ -32,10 +32,16 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
 
   return (
     <main className="page" ref={box}>
-      <p className="quiet path">{project.folder}</p>
+      <p className="quiet path">{whereFrom(project)}</p>
       {project.place && <p className="notice warn">This project is in the {project.place}. You can move it back with the ⋯ button.</p>}
       {!project.folder_found && <p className="notice bad">This folder was not found. Was it moved or renamed?</p>}
 
+      {project.subjects.length > 0 ? (
+        <section className="panel">
+          <p>This project holds copies of papers from {project.subjects.length} subjects. Press <strong>New drafts</strong> to write introductions that bring them together.</p>
+          <p className="quiet">Later changes in the other projects do not come here. To take them in, combine the projects again.</p>
+        </section>
+      ) : (
       <section className="panel">
         {mine && job.active ? (
           <Progress job={job} stop={work.stop} />
@@ -63,7 +69,7 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
               <p className="notice warn">With another mode, papers that you have not reviewed or edited are read again.</p>
             )}
             {installing && <p className="notice warn">The app is still installing its reading tools. You can start when they are ready.</p>}
-            {cannotRead && !installing && <p className="notice bad">The reading tools are not installed. See the Projects page.</p>}
+            {cannotRead && !installing && <p className="notice bad">The reading tools are not installed. See the All projects page.</p>}
             {mine && job.error && <p className="notice bad">{job.error}</p>}
             {mine && !job.error && job.message && <p>{job.message}.</p>}
           </>
@@ -74,6 +80,7 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
           </p>
         )}
       </section>
+      )}
 
       {papers.length > 0 && (
         <>
@@ -86,7 +93,7 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
           </nav>
           {rows.length > 0 && <p className="quiet">{tab === "all" ? "Click a paper to compare its introduction with the PDF." : LIST_HINTS[tab]}</p>}
           {rows.length === 0 ? (
-            <p className="quiet">{tab === "review" ? "Nothing left to review." : "There are no papers here."}</p>
+            <p className="quiet">{tab === "review" ? "Nothing left to review." : "No papers here."}</p>
           ) : (
             <table>
               <thead>
@@ -99,7 +106,7 @@ export function Overview({ project, tab, job, system, mode, setMode, cannotRead,
               </thead>
               <tbody>
                 {rows.map((paper) => (
-                  <Row key={paper.id} paper={paper} list={tab === "all"} unsaved={recall(`draft:${id}/${paper.id}`) !== undefined} href={`#/project/${id}/${paper.category}/${paper.id}`} open={() => startRound(id, paper.category, papers)} />
+                  <Row key={paper.id} paper={paper} list={tab === "all"} combined={project.subjects.length > 0} unsaved={recall(`draft:${id}/${paper.id}`) !== undefined} href={`#/project/${id}/${paper.category}/${paper.id}`} open={() => startRound(id, paper.category, papers)} />
                 ))}
               </tbody>
             </table>
@@ -116,12 +123,12 @@ function sameName({ title, file }: PaperRow) {
   return letters(file).includes(letters(title).slice(0, 80));
 }
 
-function Row({ paper, list, href, unsaved, open }: { paper: PaperRow; list: boolean; href: string; unsaved: boolean; open: () => void }) {
+function Row({ paper, list, combined, href, unsaved, open }: { paper: PaperRow; list: boolean; combined: boolean; href: string; unsaved: boolean; open: () => void }) {
   return (
     <tr>
       <td>
         <a href={href} data-tip={`Open this paper\n${paper.file}`} onClick={open}>{paper.title || paper.file}</a>
-        {paper.title && !sameName(paper) && <span className="quiet file">{paper.file}</span>}
+        {combined ? <span className="quiet file">{paper.file.split("/")[0]}</span> : paper.title && !sameName(paper) && <span className="quiet file">{paper.file}</span>}
         {paper.review === "" && paper.flags.map((flag, i) => <span key={i} className="flag">{flag.message}</span>)}
         {paper.review === "accepted" && <span className="tag good" data-tip="You pressed “Looks right” for this paper">Checked by you</span>}
         {paper.edited === 1 && <span className="tag" data-tip="You changed the text of this introduction">Edited</span>}

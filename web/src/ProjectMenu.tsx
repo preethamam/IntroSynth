@@ -20,7 +20,7 @@ export async function moveAll(projects: ProjectSummary[], place: Place) {
 
 export async function deleteAll(projects: ProjectSummary[]) {
   const names = projects.length === 1 ? `“${projects[0].name}”` : `${projects.length} projects`;
-  if (!(await sure(`Delete ${names} forever? Your reviews, edits and drafts in it are lost. Your PDF files stay.`, "Delete forever"))) return null;
+  if (!(await sure(`Delete ${names} forever? Your reviews, edits and drafts in it will be lost. Your PDF files stay.`, "Delete forever"))) return null;
   return each(projects, async (project) => {
     await ask(`projects/${project.id}`, "DELETE");
     forgetProject(project.id);
@@ -64,7 +64,7 @@ export function ProjectMenu({ project, at, close, done }: Props) {
         <button
           className="plain more"
           aria-label={`Actions for ${project.name}`}
-          data-tip="Rename, open the folder, archive or move to trash"
+          data-tip={project.subjects.length ? "Rename, archive or move to trash" : "Rename, open the folder, archive or move to trash"}
           aria-haspopup="menu"
           onClick={(event) => {
             const button = event.currentTarget.getBoundingClientRect();
@@ -98,9 +98,9 @@ export function ProjectMenu({ project, at, close, done }: Props) {
           <button role="menuitem" data-tip="Change the name in the app. The folder keeps its name." onClick={() => { setRenaming(true); setPlace(undefined); }}>
             Rename
           </button>
-          <button role="menuitem" data-tip={project.folder} onClick={() => run(one(`projects/${project.id}/open-folder`), false)}>
+          {project.subjects.length === 0 && <button role="menuitem" data-tip={project.folder} onClick={() => run(one(`projects/${project.id}/open-folder`), false)}>
             Open the folder with the PDFs
-          </button>
+          </button>}
           <hr />
           {targets(project.place).map((name) => (
             <button key={name} role="menuitem" data-tip={HINTS[name]} onClick={() => run(() => moveAll([project], name), true)}>

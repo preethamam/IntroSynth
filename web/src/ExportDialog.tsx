@@ -20,7 +20,7 @@ const KINDS: [Kind, string, string][] = [
 /** Saves a version of a draft as a file for Word or LaTeX. */
 export function ExportDialog({ project, draft, toCheck, tooClose, unchecked, citations, close }: { project: Project; draft: Draft; toCheck: number; tooClose: number; unchecked: number; citations: number; close: () => void }) {
   const [kind, setKind] = useState<Kind>(recall<Kind>("export:kind") ?? "word");
-  const [folder, setFolder] = useState(recall<string>("export:folder") ?? project.folder);
+  const [folder, setFolder] = useState(recall<string>("export:folder") ?? (project.folder || project.subjects[0]?.folder || ""));
   const [name, setName] = useState(`${project.name} introduction`);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -81,7 +81,7 @@ export function ExportDialog({ project, draft, toCheck, tooClose, unchecked, cit
       ) : (
         <form onSubmit={save}>
           <h2>Export this version</h2>
-          <p className="quiet">The file has the text of draft {draft.family}, version {draft.version}, and all works that it cites in the IEEE style. The draft in the app stays.</p>
+          <p className="quiet">The file contains the text of draft {draft.family}, version {draft.version}, and all works that it cites, in the IEEE style. The draft in the app stays.</p>
           {open.length > 0 && (
             <div className="notice open-points">
               <strong>Still open in this version</strong>

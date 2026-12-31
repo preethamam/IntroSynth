@@ -1,9 +1,10 @@
 import { type FormEvent, useState } from "react";
 import { ask, type Job, type Place, type ProjectSummary } from "./api";
+import { CombineDialog } from "./CombineDialog";
 import { FolderPicker } from "./FolderPicker";
 import { deleteAll, MOVED, moveAll, ProjectMenu, targets } from "./ProjectMenu";
 import { ReaderSetup } from "./ReaderSetup";
-import { recall, remember, useKeptScroll } from "./view";
+import { recall, remember, useKeptScroll, whereFrom } from "./view";
 
 const TITLES: Record<Place, string> = { "": "All projects", archive: "Archive", trash: "Trash" };
 const EMPTY: Record<Place, string> = {
@@ -41,12 +42,13 @@ export function Home({ place, projects, job, changed }: Props) {
   const [sort, setSort] = useState<{ by: Column; down: boolean }>(recall("sort") ?? { by: "changed", down: true });
   const [ticked, setTicked] = useState<string[]>([]);
   const [menu, setMenu] = useState<{ project: ProjectSummary; x: number; y: number } | null>(null);
+  const [combining, setCombining] = useState<ProjectSummary[]>([]);
   const [note, setNote] = useState("");
   if (!projects) return <main />;
 
   const here = projects.filter((project) => project.place === place);
   const words = search.toLowerCase().split(/\s+/);
-  const rows = here.filter((project) => words.every((word) => `${project.name} ${project.folder}`.toLowerCase().includes(word)));
+  const rows = here.filter((project) => words.every((word) => `${project.name} ${whereFrom(project)}`.toLowerCase().includes(word)));
   rows.sort((a, b) => ORDER[sort.by](a, b) * (sort.down ? -1 : 1));
   const chosen = rows.filter((project) => ticked.includes(project.id)); // only what can be seen
   const showForm = place === "" && (adding || projects.length === 0);
@@ -88,7 +90,7 @@ export function Home({ place, projects, job, changed }: Props) {
           </button>
         )}
       </div>
-      {here.length > 0 && <p className="quiet">{ABOUT[place]}</p>}
+      {here.length > 0 && <p className="quiet">{ABOUT[place]}{place === "" && here.length > 1 && " Tick several to combine their subjects in one introduction."}</p>}
       {projects.length === 0 && <p>A project is one folder of papers on the same topic. The app reads their introductions so that you can check them.</p>}
       {projects.length === 0 && place === "" && <p>New here? <a className="button" href="#/help/video" data-tip="See the whole app in under five minutes">Watch the video</a> <a className="button" href="#/help/first" data-tip="A complete example, step by step">Your first project</a></p>}
       {showForm && <NewProject cancel={projects.length ? () => setAdding(false) : undefined} />}
@@ -104,6 +106,11 @@ export function Home({ place, projects, job, changed }: Props) {
             {chosen.length > 0 ? (
               <>
                 <span>{chosen.length} selected</span>
+                {place === "" && chosen.length > 1 && (
+                  <button className="main" disabled={chosen.length > 10 || chosen.some((project) => project.counts.ready === 0)} data-tip={chosen.length > 10 ? "At most 10 projects can be combined" : chosen.some((project) => project.counts.ready === 0) ? "One of these projects has no ready papers yet" : "Make one project from these, for introductions that bring their subjects together"} onClick={() => setCombining(chosen)}>
+                    Combine
+                  </button>
+                )}
                 {targets(place).map((name) => (
                   <button key={name} data-tip={MOVE_HINTS[name]} onClick={() => all(moveAll(chosen, name))}>
                     {MOVED[name]}
@@ -126,7 +133,7 @@ export function Home({ place, projects, job, changed }: Props) {
               <thead>
                 <tr>
                   <th className="tick">
-                    <input type="checkbox" aria-label="Select all projects" data-tip="Tick all projects, to move them together" checked={chosen.length === rows.length} ref={(box) => { if (box) box.indeterminate = chosen.length > 0 && chosen.length < rows.length; }} onChange={(event) => setTicked(event.target.checked ? rows.map((project) => project.id) : [])} />
+                    <input type="checkbox" aria-label="Select all projects" data-tip="Tick all projects, to combine or move them" checked={chosen.length === rows.length} ref={(box) => { if (box) box.indeterminate = chosen.length > 0 && chosen.length < rows.length; }} onChange={(event) => setTicked(event.target.checked ? rows.map((project) => project.id) : [])} />
                   </th>
                   {heading("name", "Title", "Sort by title")}
                   {heading("papers", "Papers", "Sort by the number of papers", true)}
@@ -146,11 +153,11 @@ export function Home({ place, projects, job, changed }: Props) {
                     }}
                   >
                     <td className="tick">
-                      <input type="checkbox" aria-label={`Select ${project.name}`} data-tip="Tick to move several projects together" checked={ticked.includes(project.id)} onChange={(event) => setTicked(event.target.checked ? [...ticked, project.id] : ticked.filter((id) => id !== project.id))} />
+                      <input type="checkbox" aria-label={`Select ${project.name}`} data-tip="Tick several projects to combine or move them" checked={ticked.includes(project.id)} onChange={(event) => setTicked(event.target.checked ? [...ticked, project.id] : ticked.filter((id) => id !== project.id))} />
                     </td>
                     <td>
                       <a href={`#/project/${project.id}`} data-tip="Open this project">{project.name}</a>
-                      <span className="quiet file">{project.folder}</span>
+                      <span className="quiet file">{whereFrom(project)}</span>
                     </td>
                     <td className="number">{size(project)}</td>
                     <td>{status(project, job)}</td>
@@ -165,6 +172,7 @@ export function Home({ place, projects, job, changed }: Props) {
           )}
         </>
       )}
+      {combining.length > 0 && <CombineDialog projects={combining} close={() => setCombining([])} done={(id) => { changed(); window.location.hash = `#/project/${id}/drafts`; }} />}
       {menu && <ProjectMenu key={`${menu.project.id} ${menu.x} ${menu.y}`} project={menu.project} at={menu} close={() => setMenu(null)} done={done} />}
     </main>
   );

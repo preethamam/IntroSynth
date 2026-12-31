@@ -61,6 +61,15 @@ export function placeInBox(box: HTMLTextAreaElement): Place | null {
   return { paragraph, part: Math.min(1, Math.max(0, at - start) / length), y: top + height };
 }
 
+/** Selects a sentence in the box and shows it in the upper part. */
+export function selectInBox(box: HTMLTextAreaElement, sentence: string) {
+  const at = box.value.indexOf(sentence);
+  box.focus({ preventScroll: true });
+  if (at < 0) return;
+  box.setSelectionRange(at, at + sentence.length);
+  box.scrollTop = heightOf(box, at) - box.clientHeight / 4;
+}
+
 export function showInBox(box: HTMLTextAreaElement, { paragraph, part, y }: Place) {
   const range = paragraphs(box.value)[paragraph];
   const at = range ? range.start + Math.round(part * range.length) : 0;

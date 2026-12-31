@@ -11,12 +11,13 @@ interface Props {
   draft?: number; // the open one
   tab?: string;
   paper?: number;
+  openDraft: () => void; // also for the draft that is open already: it shows its text again
   hide: () => void;
   outline: (place: HTMLElement | null) => void; // Review draws the outline of the open paper here
 }
 
 /** All papers of the project in their lists, like the files of a program. */
-export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline }: Props) {
+export function PapersPanel({ project, drafts, draft, tab, paper, openDraft, hide, outline }: Props) {
   const { id, papers, counts } = project;
   const [search, setSearch] = useState(recall<string>(`search:${id}`) ?? "");
   const [closed, setClosed] = useState(recall<(Category | "drafts")[]>("lists:closed") ?? ["excluded"]);
@@ -35,10 +36,19 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
     list.current?.querySelector("a.paper[aria-current]")?.scrollIntoView({ block: "nearest" });
   }, [paper, category, draft]);
 
-  const toggle = (name: Category | "drafts") => {
-    const next = closed.includes(name) ? closed.filter((other) => other !== name) : [...closed, name];
+  const shown: (Category | "drafts")[] = [...(newest.length > 0 ? ["drafts" as const] : []), ...(Object.keys(LISTS) as Category[])];
+  const place = (name: Category | "drafts") => ({ "--at": shown.indexOf(name), "--of": shown.length }) as React.CSSProperties;
+  /** Opens a list, goes to its beginning if that is out of sight, or closes it. */
+  const press = (name: Category | "drafts", title: HTMLElement) => {
+    const content = () => title.parentElement!.querySelector<HTMLElement>(".inside");
+    const go = () => content()?.scrollIntoView({ block: "start" });
+    const now = content()?.getBoundingClientRect(), all = list.current!.getBoundingClientRect(), line = title.getBoundingClientRect().height;
+    const below = (shown.length - shown.indexOf(name) - 1) * line, above = (shown.indexOf(name) + 1) * line;
+    if (now && (now.top > all.bottom - below - 8 || now.top < all.top + above - 8)) return go();
+    const next = now ? [...closed, name] : closed.filter((other) => other !== name);
     setClosed(next);
     remember("lists:closed", next);
+    if (!now) requestAnimationFrame(go);
   };
 
   return (
@@ -51,25 +61,26 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
           <Icon name="close" />
         </button>
       </div>
-      <a className="overview" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" && !draft ? "page" : undefined} data-tip="Let a model write introductions from your papers. You see the cost before you start, or use a free model on this computer.">
+      <a className="overview new" href={`#/project/${id}/drafts`} aria-current={tab === "drafts" && !draft ? "page" : undefined} data-tip="Let a model write introductions from your papers. You see the cost before you start, or use a free model on this computer.">
         New drafts
+        <Icon name="plus" />
       </a>
       <input type="search" placeholder="Search titles" aria-label="Search titles" data-tip="Show only papers with these words in the title or file name" value={search} onChange={(event) => { setSearch(event.target.value); remember(`search:${id}`, event.target.value || undefined); }} />
       <div className="lists" ref={list}>
         {newest.length > 0 && (
-          <section>
+          <section style={place("drafts")}>
             <h2>
-              <button className="plain" aria-expanded={!closed.includes("drafts")} onClick={() => toggle("drafts")} data-tip="Introductions that a model wrote from your papers. Click to fold or open the list.">
+              <button className="plain" aria-expanded={!closed.includes("drafts")} onClick={(event) => press("drafts", event.currentTarget.parentElement!)} data-tip="Introductions that a model wrote from your papers. Click to go to the list, or to open or fold it.">
                 <Icon name={closed.includes("drafts") ? "right" : "down"} />
                 <Icon name="text" />
                 Drafts <span className="count">{newest.length}</span>
               </button>
             </h2>
-            {!closed.includes("drafts") &&
-              newest.map(({ id: number, family: name, version, model_name, created, state, words }) => {
+            {!closed.includes("drafts") && <div className="inside">
+              {newest.map(({ id: number, family: name, version, model_name, created, state, words }) => {
                 const unsaved = rows.find((one) => one.family === name && recall(`edit:${id}/${one.id}`) !== undefined);
                 return (
-                <a key={number} className="paper" href={`#/project/${id}/drafts/${unsaved?.id ?? number}`} aria-current={name === family ? "page" : undefined} data-tip={`${model_name}\n${new Date(created * 1000).toLocaleString()}${state === "done" ? `, ${words.toLocaleString()} words` : ""}${unsaved ? `\nVersion ${unsaved.version} has changes that are not saved yet.` : ""}`}>
+                <a key={number} className="paper" onClick={openDraft} href={`#/project/${id}/drafts/${unsaved?.id ?? number}`} aria-current={name === family ? "page" : undefined} data-tip={`${model_name}\n${new Date(created * 1000).toLocaleString()}${state === "done" ? `, ${words.toLocaleString()} words` : ""}${unsaved ? `\nVersion ${unsaved.version} has changes that are not saved yet.` : ""}`}>
                   <span className="name">
                     Draft {name}, {version > 1 ? `version ${version}` : model_name.replace(/^.*?: /, "")}
                     {state !== "done" && <span className="state">{state === "writing" ? (words ? `Writing… ${words.toLocaleString()} words` : "Reading…") : state === "stopped" ? "Stopped" : "Failed"}</span>}
@@ -78,6 +89,7 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
                 </a>
                 );
               })}
+            </div>}
           </section>
         )}
         {(Object.keys(LISTS) as Category[]).map((name) => {
@@ -86,17 +98,17 @@ export function PapersPanel({ project, drafts, draft, tab, paper, hide, outline 
           const first = [...new Set(letters)];
           const open = !closed.includes(name) || (search !== "" && rows.length > 0);
           return (
-            <section key={name}>
+            <section key={name} style={place(name)}>
               <h2>
-                <button className="plain" aria-expanded={open} onClick={() => toggle(name)} data-tip={`${LIST_HINTS[name]}\nClick to fold or open the list.`}>
+                <button className="plain" aria-expanded={open} onClick={(event) => press(name, event.currentTarget.parentElement!)} data-tip={`${LIST_HINTS[name]}\nClick to go to the list, or to open or fold it.`}>
                   <Icon name={open ? "down" : "right"} />
                   <Icon name={name} />
                   {LISTS[name]} <span className="count">{search ? `${rows.length} of ${counts[name]}` : counts[name]}</span>
                 </button>
               </h2>
-              {open && !search && rows.length === 0 && <p className="quiet none">No papers</p>}
+              {open && !search && rows.length === 0 && <p className="quiet none inside">No papers</p>}
               {open && rows.length > 0 && (
-                <div className="titles">
+                <div className="titles inside">
                   <div>
                     {rows.map((row, i) => <PaperLink key={row.id} row={row} letter={letters[i] !== letters[i - 1] ? `${name}-${letters[i]}` : undefined} href={`#/project/${id}/${name}/${row.id}`} current={row.id === paper} unsaved={recall(`draft:${id}/${row.id}`) !== undefined} start={() => startRound(id, name, papers)} />)}
                   </div>

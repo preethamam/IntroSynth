@@ -5,7 +5,9 @@ papers print mean something else in each paper, so they are never passed on.
 """
 import re
 from dataclasses import dataclass, field
+from itertools import chain, zip_longest
 
+from ..combine import split, subjects
 from .check import plain
 
 BEFORE = 300  # letters: a longer sentence before a citing sentence is left out
@@ -29,6 +31,22 @@ class Material:
     about: dict = field(default_factory=dict)  # for each work: {name, own: its own sentences, others: what papers that cite it say}
 
     sections: dict = field(default_factory=dict)  # for each collected paper, by the ID of its work: (its introduction, the works in it)
+
+    subjects: dict = field(default_factory=dict)  # of a combined project: the collected papers of each subject, by the IDs of their works
+
+    @property
+    def together(self):
+        """What the model has to know about a combined project."""
+        if len(self.subjects) < 2:
+            return ""
+        return (f"The papers come from {len(self.subjects)} subjects: {'; '.join(self.subjects)}. Each paper names its subject. Write one introduction that brings the subjects together, not one text after the other: "
+                "say what they have in common and what one can give the other, give each the space that it needs, and lead to a research gap where they meet. "
+                "Say that they are connected only as far as the introductions support it, and cite the works of each side. If no paper connects them, do not claim that one does.")
+
+    def mixed(self, works, most):
+        """So many of these collected papers, from each subject in turn."""
+        groups = [[work for work in works if work in own] for own in self.subjects.values()] or [works]
+        return [work for work in chain(*zip_longest(*groups)) if work is not None][:most]
 
     @property
     def text(self):
@@ -81,6 +99,8 @@ def describe(work):
 def collect(project, paper_ids):
     """Collect the introductions of these papers. The papers themselves can be cited too."""
     sections, cited, own, sources, said, says = {}, set(), set(), [], {}, {}
+    info = project.info()
+    groups = {subject["name"]: [] for subject in subjects(info)}
     for paper_id in paper_ids:
         paper = project.paper(paper_id)
         paragraphs, here = {}, set()
@@ -98,7 +118,10 @@ def collect(project, paper_ids):
         said[paper["work_id"]] = [sentence for sentences in paragraphs.values() for sentence in sentences if not sentence.startswith("#")]
         title = paper["title"] or paper["file"]
         sources += [Source(paper_id, title, bare) for sentences in paragraphs.values() for sentence in sentences if re.search(r"\w", bare := plain(sentence).strip()) and not bare.startswith("#")]
-        sections[paper["work_id"]] = f"## [W{paper['work_id']}] {title}\n\n" + "\n\n".join(" ".join(sentences) for sentences in paragraphs.values()), here
+        subject = split(info, paper["file"])[0] if groups else ""
+        if groups and not any(paper["work_id"] in group for group in groups.values()):
+            groups[subject].append(paper["work_id"])
+        sections[paper["work_id"]] = f"## [W{paper['work_id']}] {title}\n\n" + (f"Subject: {subject}\n\n" if subject else "") + "\n\n".join(" ".join(sentences) for sentences in paragraphs.values()), here
     works = project.some_works(own | cited)
     about = {number: {"name": describe(work), "own": said.get(number, []), "others": says.get(number, [])} for number, work in works.items()}
-    return Material(_introductions([text for text, _ in sections.values()]), _list({number: known["name"] for number, known in about.items()}), len(sections), len(works), sources, about, sections)
+    return Material(_introductions([text for text, _ in sections.values()]), _list({number: known["name"] for number, known in about.items()}), len(sections), len(works), sources, about, sections, {name: group for name, group in groups.items() if group})

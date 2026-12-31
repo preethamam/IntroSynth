@@ -111,9 +111,17 @@ def test_a_split_sentence_is_not_reported():
 def test_compare():
     new = TEXT.replace("They grow.", "They grow very fast.")
     parts = compare(TEXT, new)
-    assert "".join(part["text"] for part in parts if part["kind"] != "added") == TEXT and "".join(part["text"] for part in parts if part["kind"] != "removed") == new
-    assert {part["kind"] for part in parts} == {"same", "added", "removed"} and compare(TEXT, TEXT) == [{"kind": "same", "text": TEXT}]
-    assert [part["kind"] for part in compare("a b c d e f [W1, W2].", "a b c d e f [W1].")] == ["same", "removed", "added", "same"]
+    without = lambda kind: "".join(part["text"] for part in parts if part["kind"] != kind).replace(" .", ".")
+    assert without("added") == TEXT and without("removed") == new and [part["text"] for part in parts if part["kind"] != "same"] == ["very fast"]
+    assert compare(TEXT, TEXT) == [{"kind": "same", "text": TEXT}]
+    assert [part["kind"] for part in compare("a b c d e f [W1, W2].", "a b c d e f [W1].")] == ["same", "removed", "same"]
+
+
+def test_citations_are_compared_one_by_one():
+    parts = [(part["kind"], part["text"]) for part in compare("Steel rusts [W1, W2, W3]. It bends [W4].", "Steel rusts [W3, W5]. It bends [W6].")]
+    assert parts == [("same", "Steel rusts [W3]"), ("added", "[W5]"), ("removed", "[W1, W2]"), ("same", ". It bends "), ("added", "[W6]"), ("removed", "[W4]"), ("same", ".")]
+    assert compare("The mask matters [W1]. Steel rusts, too [W2], and bends.", "The mask matters. Steel rusts, too, and bends.") == [
+        {"kind": "same", "text": "The mask matters"}, {"kind": "removed", "text": "[W1]"}, {"kind": "same", "text": ". Steel rusts, too"}, {"kind": "removed", "text": "[W2]"}, {"kind": "same", "text": ", and bends."}]  # the word before a lost citation has not changed
 
 
 # A run
@@ -233,7 +241,7 @@ def test_change_over_the_server(app, project, store):  # noqa: F811
     assert (row["id"], row["family"], row["version"], row["change"], row["state"]) == (new, parent["id"], 2, "Faster", "done")
     assert app.get(f"{ADDRESS}/{new}").json()["part"] == "They grow."
     kinds = [one["kind"] for one in app.get(f"{ADDRESS}/{new}/compare/{parent['id']}").json()]
-    assert "added" in kinds and "removed" in kinds
+    assert kinds == ["same", "added", "same"]
     assert app.post(f"{here}/estimate", json=part).json()["left"] < 2.0
     store.clear()
     assert app.post(f"{here}/estimate", json=part).json()["models"] == [] and "key" in app.post(f"{here}/change", json=order).json()["detail"]

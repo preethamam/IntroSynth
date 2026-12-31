@@ -62,7 +62,7 @@ def project(library, tmp_path):
     b = add(project, "b.pdf", "Bridges fail [1].\n\nNobody knows why [9].", ["Clark. Bridges. 2003."])
     entries = project.entries()
     project.save_works([{"entries": [entry["id"]], "papers": [], "record": None, "text": entry["text"]} for entry in entries]
-                       + [{"entries": [], "papers": [paper], "record": {"title": f"Paper {paper}", "authors": [["Doe", "J."], ["Roe", "A."], ["Poe", "E."]], "year": 2020, "source": "crossref"}, "text": ""} for paper in (a, b)])
+                       + [{"entries": [], "papers": [paper], "record": {"title": f"Paper {paper}", "authors": [["Doe", "J."], ["Roe", "A."], ["Poe", "E."]], "year": 2020, "source": "crossref", "type": "journal-article", "doi": f"10.1/{paper}", "arxiv": ""}, "text": ""} for paper in (a, b)])
     return project
 
 

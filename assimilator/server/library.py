@@ -38,7 +38,7 @@ class Library:
             return self._open[project_id]
 
     def create(self, name, folder):
-        """Make an empty project and return its ID."""
+        """Make an empty project and return its ID. folder: empty for a combined project."""
         base = re.sub(r"[^\w-]+", "-", name.lower()).strip("-")[:60] or "project"
         with self._lock:
             project_id, number = base, 2

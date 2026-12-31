@@ -1,4 +1,5 @@
 """The part of the server for drafts."""
+from collections import Counter
 from pathlib import Path
 from time import time
 from typing import Literal
@@ -18,7 +19,7 @@ from ..drafting.openrouter import Models, OpenRouterError
 from ..drafting.original import places
 from ..drafting.review import citations_of
 from ..drafting.runs import Busy, DraftRuns
-from ..drafting.strongest import AUTOMATIC, CHOICES
+from ..drafting.strongest import AUTOMATIC, CHOICES, notes_on
 from ..engine import find_papers
 from ..settings import Settings
 from . import dialog
@@ -95,6 +96,12 @@ class Mark(BaseModel):
     work: int
     claim: str = Field(max_length=50_000)  # the sentence, as the draft was given to the page
     fits: bool | None  # None: not checked
+
+
+class Keep(BaseModel):
+    codes: list[str] = Field(min_length=1, max_length=20)
+    claim: str = Field(min_length=1, max_length=50_000)
+    kept: bool
 
 
 class Export(BaseModel):
@@ -220,7 +227,7 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
         last = runs.state()
         failed = last.get("failed", {}) if last.get("project") == project_id else {}
         state, comparing = last if runs.active(project_id) else {}, runs.comparing(project_id)
-        rows = [{**{name: draft[name] for name in ("id", "family", "version", "parent", "change", "model_name", "created", "state", "error", "cost", "edited")}, "problems": sum(problem["code"] != "chosen" for problem in draft["problems"]), "helping": state.get("helping", {}).get(draft["id"], ""), "help_failed": failed.get(draft["id"], ""), "checking": draft["id"] in state.get("checking", ()) or draft["id"] in comparing,
+        rows = [{**{name: draft[name] for name in ("id", "family", "version", "parent", "change", "model_name", "created", "state", "error", "cost", "edited")}, "problems": sum(problem["code"] != "chosen" for problem in draft["problems"]) + (len(notes_on(draft["text"])) if draft["state"] != "writing" else 0), "helping": state.get("helping", {}).get(draft["id"], ""), "help_failed": failed.get(draft["id"], ""), "checking": draft["id"] in state.get("checking", ()) or draft["id"] in comparing,
                  "words": state.get("words", {}).get(draft["id"], 0) if draft["state"] == "writing" else count_words(draft["text"])} for draft in project_of(project_id).drafts()]
         return {"drafts": rows, "active": bool(state) and not runs.unasked(), "stopping": state.get("stopping", False), "busy": runs.active() and not runs.unasked()}
 
@@ -236,9 +243,9 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
         text, works = edit.to_box(draft["text"])
         shown = {"box": {"text": text, "works": works}, "sentences": [], "citations": []}
         if draft["state"] != "writing":
-            marks, checking = project_of(project_id).marks(draft["family"]), runs.previews(project_id, draft_id)
-            shown["problems"] = [{**problem, "checking": checking.get(problem["text"], {}), "level": ideas.level(problem["code"], problem.get("score")), "sentence": (ideas.sentence_of(draft["text"], problem["text"]) or [None])[0],
-                                  **({"wordings": [{**one, "level": ideas.level(one["code"], one["score"]) or 0} for one in problem["wordings"]]} if "wordings" in problem else {})} for problem in draft["problems"]]
+            marks, kept, checking = project_of(project_id).marks(draft["family"]), project_of(project_id).kept(draft["family"]), runs.previews(project_id, draft_id)
+            shown["problems"] = [{**problem, "kept": (problem["code"], problem["text"]) in kept, "checking": checking.get(problem["text"], {}), "level": ideas.level(problem["code"], problem.get("score")), "sentence": (ideas.sentence_of(draft["text"], problem["text"]) or [None])[0],
+                                  **({"wordings": [{**one, "level": ideas.level(one["code"], one["score"]) or 0} for one in problem["wordings"]]} if "wordings" in problem else {})} for problem in [*draft["problems"], *notes_on(draft["text"])]]
             shown["sentences"] = [[_in_browser(draft["text"], place) for place in span] for span in places(draft["text"])]
             shown["citations"] = [{**one, "at": _in_browser(draft["text"], one["at"]), "fits": marks.get((one["work"], one["claim"]))} for one in citations_of(draft["text"])]
         return {**draft, **shown}
@@ -250,6 +257,18 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
         if not any((one["work"], one["claim"]) == (new.work, new.claim) for one in citations_of(draft["text"])):
             raise HTTPException(409, "This citation is not in the text any more. Open the draft again.")
         project.mark(draft["family"], new.work, new.claim, new.fits)
+        project.touch()
+        return {}
+
+    @routes.put("/projects/{project_id}/drafts/{draft_id}/keep")
+    def keep_as_it_is(project_id: str, draft_id: int, new: Keep):
+        """The user has looked at what the app found about a sentence and keeps the sentence, or takes that back. Copied words can't be kept."""
+        project, draft = project_of(project_id), finished(draft_of(project_id, draft_id))
+        if "copied" in new.codes:
+            raise HTTPException(409, "Copied words must be written anew.")
+        if new.kept and not {(code, new.claim) for code in new.codes} <= {(one["code"], one["text"]) for one in [*draft["problems"], *notes_on(draft["text"])]}:
+            raise HTTPException(409, "This sentence has changed. Open the draft again.")
+        project.keep(draft["family"], new.codes, new.claim, new.kept)
         project.touch()
         return {}
 
@@ -361,19 +380,19 @@ def draft_routes(project_of, summary, runs, downloads, models=None, reading=lamb
 
     @routes.post("/projects/{project_id}/drafts/{draft_id}/fewer")
     def fewer_citations(project_id: str, draft_id: int, new: Fewer):
-        """Keeps only the strongest citations, in a new version. It is free, and no words change. removed: 0 if there is no new version, because all are strong."""
+        """Keeps only the strongest citations, in a new version, and finds other sources for a work that is cited too often. It is free, and no words change. removed: 0 if there is no new version, because nothing can be better."""
         project = project_of(project_id)
         finished(draft_of(project_id, draft_id))
         runs.give_way(project_id)  # wordings that it finds now would bring the old citations back
         if runs.active(project_id) or draft_id in runs.comparing(project_id):
             raise HTTPException(409, "The app is still working on your drafts. Try again when it is finished.")
         draft = draft_of(project_id, draft_id)
-        text, problems = runs.fewer(draft, usable(project, summary(project_id)), new.citations, project.marks(draft["family"]))
-        removed = len(citations_of(draft["text"])) - len(citations_of(text))
+        text, problems = runs.fewer(draft, usable(project, summary(project_id)), new.citations, project.marks(draft["family"]), local.checker(Settings.load()))
+        removed = (Counter(one["work"] for one in citations_of(draft["text"])) - Counter(one["work"] for one in citations_of(text))).total()
         if removed:
             wish = "Keep only the strongest citations" if new.citations == AUTOMATIC else f"Keep at most {new.citations} {'citation' if new.citations == '1' else 'citations'} behind each claim"
             draft_id = project.add_change(draft, 0.0, change=wish, part="", model=draft["model"], model_name=draft["model_name"])
-            project.save_draft(draft_id, text=text, works={work: shown for work, shown in draft["works"].items() if int(work) in cited(text)}, problems=problems, state="done", cost=0.0)
+            project.save_draft(draft_id, text=text, works={**project.some_works(cited(text)), **{int(work): shown for work, shown in draft["works"].items() if int(work) in cited(text)}}, problems=problems, state="done", cost=0.0)
             project.touch()
         return {"id": draft_id, "removed": removed}
 

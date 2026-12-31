@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect } from "react";
-import { ask, type Category, type PaperRow } from "./api";
+import { ask, type Category, type PaperRow, type ProjectSummary } from "./api";
 
 /** OpenRouter asks for US dollars everywhere. The number looks as it is usual in the user's region. */
 export const money = (cost: number) => `${cost < 0.01 ? "< " : ""}US$\u00a0${Math.max(cost, 0.01).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -83,3 +83,6 @@ export function useKeptScroll(name: string, ready: boolean, box?: RefObject<HTML
     return () => place.removeEventListener("scroll", scrolled);
   }, [name, ready, box]);
 }
+
+/** The folder of a project, or the subjects that it was combined from */
+export const whereFrom = ({ folder, subjects }: ProjectSummary) => subjects.length ? `Combined from: ${subjects.map(({ name }) => name).join("; ")}` : folder;

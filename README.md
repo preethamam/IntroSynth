@@ -22,7 +22,7 @@ In the second stage, the pipeline reads the harvested introductions and synthesi
 
 ## New: IntroSynth, the desktop app (version 2, in development)
 
-IntroSynth does the whole job in its own window, without commands: it reads the introductions of your papers, helps you to check their citations beside the PDF, and lets a model write cited drafts, online or free on your own computer.
+IntroSynth does the whole job in its own window, without commands: it reads the introductions of your papers, helps you check their citations beside the PDF, and lets a model write cited drafts, online or free on your own computer.
 
 https://github.com/user-attachments/assets/ae6d4eed-38a6-4adb-a174-68dac52ebbf4
 
@@ -236,7 +236,7 @@ The safety margin (2,000 tokens) is reserved for system prompts and response for
 
 #### 2.14 BibTeX Generation
 
-For every citation ID that appears in the final draft, the pipeline generates a BibTeX entry. It tries three methods in order:
+For every citation ID that appears in the final draft, the pipeline generates a BibTeX entry. It tries four methods in order:
 
 1. **Local metadata** — if the TEI XML already had a `bibtex` or `raw_bibtex` field, use it verbatim.
 2. **DOI content negotiation** — sends an HTTP request to `https://doi.org/<DOI>` with `Accept: application/x-bibtex`, which returns a BibTeX entry directly.
@@ -479,7 +479,7 @@ The Stage 1 workhorse. Processes PDFs in parallel and extracts introductions.
 | `--grobid-url`         | `http://localhost:8070` | Base URL for GROBID. Change if GROBID is on a different machine.                                     |
 | `--md-draft`           | `draft_introduction.md` | Filename for the quick extractive draft written after Stage 1.                                       |
 | `--n-jobs`             | `2`                     | Number of PDFs to process in parallel. Start with 2–4; more may overload GROBID.                    |
-| `--parquet`            | off                       | Also write a Parquet file (needed for Stage 2).**Always use this flag.**                       |
+| `--parquet`            | off                       | Also write a Parquet file (needed for Stage 2). **Always use this flag.**                       |
 | `--strict-intro`       | off                       | Only accept sections whose heading is exactly "Introduction". Rejects variants like "Overview".      |
 | `--max-retries`        | `3`                     | How many times to retry a GROBID request if it fails.                                                |
 | `--backoff-s`          | `1.0`                   | Seconds to wait between retries (linear backoff: 1s, 2s, 3s, ...).                                   |
@@ -528,15 +528,15 @@ Stage 2 with citation re-attribution (recommended). Takes `introductions_full.pa
 | `--inputs`          | *(all)*                 | Restrict to specific folder names (without the `(introductions)` suffix).                                                |
 | `--max-words`       | `900`                   | Target word count for the draft.                                                                                           |
 | `--synthesize`      | off                       | Enable LLM synthesis. Without this flag, uses extractive (local) mode.                                                     |
-| `--llm-provider`    | `openai`                | LLM provider:`openai` or `anthropic`.                                                                                  |
-| `--llm-model`       | `gpt-4.1-mini`          | Model name. Examples:`gpt-4.1`, `gpt-4.1-mini`, or any Anthropic model ID.                            |
+| `--llm-provider`    | `openai`                | LLM provider: `openai` or `anthropic`.                                                                                  |
+| `--llm-model`       | `gpt-4.1-mini`          | Model name. Examples: `gpt-4.1`, `gpt-4.1-mini`, or any Anthropic model ID.                            |
 | `--llm-max-tokens`  | `1200`                  | Maximum tokens for LLM response. Automatically scaled with `--max-words`.                                                |
 | `--llm-temperature` | `0.2`                   | Randomness of LLM output. 0.0 = deterministic, 1.0 = very creative.                                                        |
 | `--mode`            | `single`                | `single` = planner/extractive path. `mapreduce` = hierarchical LLM pipeline (better quality).                          |
 | `--shard-words`     | `2500`                  | Approx. words per shard in the MAP stage.                                                                                  |
 | `--map-words`       | `700`                   | Target words for each MAP-stage shard summary.                                                                             |
 | `--reduce-words`    | `600`                   | Target words for the REDUCE-stage synopsis.                                                                                |
-| `--runs`            | `1`                     | Generate this many independent draft files per folder (numbered:`_1`, `_2`, ...).                                      |
+| `--runs`            | `1`                     | Generate this many independent draft files per folder (numbered: `_1`, `_2`, ...).                                      |
 | `--seed`            | `None`                  | Integer seed for reproducibility. Per-run seed = seed + (run_number - 1).                                                  |
 | `--fallback-cites`  | `False`                 | If `True`, keep any citation ID that exists anywhere in evidence when re-attribution finds no match.                     |
 | `--bib-source`      | `web`                   | `local` = use metadata from parquet only. `web` = fetch BibTeX via DOI/Crossref. `local-then-web` = try local first. |

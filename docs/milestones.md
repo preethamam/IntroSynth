@@ -2,7 +2,7 @@
 
 Progress towards v2.0. The full scope is in [requirements.md](requirements.md).
 
-**Now:** Milestones 5 and 6 are in progress: the drafts are being rated, and editing and export work. Last updated: 2026-12-27.
+**Now:** Milestones 5 and 7 are in progress: the drafts are being rated, and the release is being prepared. Last updated: 2026-12-30.
 
 | # | Milestone         | Status      |
 | - | ----------------- | ----------- |
@@ -11,8 +11,8 @@ Progress towards v2.0. The full scope is in [requirements.md](requirements.md).
 | 3 | References        | Done        |
 | 4 | First GUI         | Done        |
 | 5 | Drafting          | In progress |
-| 6 | Edit and export   | In progress |
-| 7 | Release           | Not started |
+| 6 | Edit and export   | Done        |
+| 7 | Release           | In progress |
 
 ## 1. Extraction test
 
@@ -79,7 +79,7 @@ How to use it: [app.md](app.md)
 
 - [X] Collect the introductions with project-wide citation IDs as the material for the model
 - [X] Save an OpenRouter key safely and list the models with their prices
-- [X] Show the estimated cost before each run (four drafts from 66 papers: about $2.30)
+- [X] Show the estimated cost before each run (four drafts from 66 papers: about US$ 2.30)
 - [X] Rank the models by quality and by the cost of the run, with a few first choices, an option to show the others, and a breakdown of the cost
 - [X] Write drafts with the chosen model through OpenRouter
 - [X] Add a **Drafts** list above the papers. A draft opens in the editor
@@ -118,13 +118,13 @@ How to use it: [app.md](app.md)
 
 ## 7. Release
 
-- [ ] Combine drafts from several subjects
+- [X] Combine drafts from several subjects: a new project with the papers behind one draft of each project, or with all ready papers. In a test with two real projects, all 2,279 citations still led to the same work
 - [ ] Build installers for Windows, macOS and Linux, and test the app's window on each
 - [ ] Install PaddleOCR-VL automatically on macOS and Linux too
 - [X] Update the app from inside (tested with an installed copy and a made-up release on the same computer; still to try with the first real release): show "A new version of IntroSynth is available" with a button that downloads the setup file to a temporary folder, checks that it is genuine and complete, installs it and opens the app again. Never during a run or with unsaved changes. Optional setting: update silently
 - [ ] Before each release, test new versions of PaddleOCR-VL and Docling: automatic tests, the 40 checked papers and the installed app. Take them only if the results are at least as good
 - [ ] Test accuracy on at least 100 papers (target: 98%)
-- [ ] Record the final tutorial video, which shows everything that the finished app can do, also editing and export. Use it in the guide and in the README ([steps](app.md#make-the-video-again))
+- [ ] Record the final tutorial video, which shows everything that the finished app can do, including editing and export. Use it in the guide and in the README ([steps](app.md#make-the-video-again))
 - [X] **Most important for the README:** say near the top that IntroSynth is for brainstorming ideas, not for plagiarism, and does not replace human thinking ([requirement](requirements.md#most-important-original-text-and-right-citations))
 - [X] Support the user's own thinking in the app by useful features, not by reminders: fields for the gap and the main argument, questions to think about, and a list of what is still open at the export
 - [ ] Change the version from `2.0.0.dev0` to `2.0.0` in `assimilator/__init__.py`, then build the setup file. Settings shows this number, and the updates compare it with the tag of the release

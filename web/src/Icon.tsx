@@ -13,6 +13,7 @@ const SHAPES = {
   dark: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
   computer: "M3 4h18v12H3zM8 20h8M12 16v4",
   pane: "M4 4h16v16H4zM9 4v16",
+  plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6 6 18",
   down: "M6 9l6 6 6-6",
   right: "M9 6l6 6-6 6",

@@ -21,7 +21,7 @@ export function FewerDialog({ address, close, done }: { address: string; close: 
     try {
       const { id, removed } = await ask<{ id: number; removed: number }>(`${address}/fewer`, "POST", { citations: most });
       if (removed > 0) return await done(id);
-      setNote({ text: "Nothing to take out: this version already keeps to this choice.", bad: false });
+      setNote({ text: "Nothing to change: this version already keeps to this choice.", bad: false });
     } catch (problem) {
       setNote({ text: (problem as Error).message, bad: true });
     }
@@ -37,11 +37,11 @@ export function FewerDialog({ address, close, done }: { address: string; close: 
             {DENSITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <p className="quiet" id="fewer-hint">The works that fit a claim best stay, and all that you marked as right. The words do not change. You get a new version, and this one stays.</p>
+        <p className="quiet" id="fewer-hint">The works that fit a claim best stay, and all that you marked as right. A work that is cited in more than two places gives some of them to other papers of the project that say the same. The words do not change. You get a new version, and this one stays.</p>
         {note && <p className={note.bad ? "error" : "quiet"} role="status">{note.text}</p>}
         <div className="row">
-          <button className="main" disabled={working} data-tip="Free, and done on this computer in a few seconds">{working ? "Comparing…" : "Make a new version"}</button>
-          <button type="button" disabled={working} data-tip="Close without a change" onClick={close}>Cancel</button>
+          <button className="main" disabled={working} data-tip="Free, and done on this computer in about half a minute">{working ? "Comparing…" : "Make a new version"}</button>
+          <button type="button" disabled={working} data-tip="Close without changing anything" onClick={close}>Cancel</button>
         </div>
       </form>
     </dialog>

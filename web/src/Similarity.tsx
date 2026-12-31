@@ -7,7 +7,7 @@ const TONES: [Tone, string, string][] = [
   ["neutral", "Rephrased", "The same tone, built in another way"],
   ["formal", "Formal", "Precise and impersonal, as in a strict journal"],
   ["friendly", "Friendlier", "Warm and easy to follow"],
-  ["plain", "Shorter", "As few and as simple words as possible"],
+  ["plain", "Shorter", "As short and simple as possible"],
 ];
 
 /** What the colours in the text mean, and a button to hide them. */

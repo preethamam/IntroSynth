@@ -100,6 +100,12 @@ CREATE TABLE IF NOT EXISTS marks (  -- citations of drafts that the user has com
     fits INTEGER NOT NULL,         -- 1, or 0 if the source does not support the sentence
     PRIMARY KEY (family, work, claim)
 );
+CREATE TABLE IF NOT EXISTS kept (  -- what the app found in a draft and the user wants to keep as it is
+    family INTEGER NOT NULL,       -- the draft, with all its versions
+    code TEXT NOT NULL,            -- what was found, such as close
+    claim TEXT NOT NULL,           -- the sentence without its citations
+    PRIMARY KEY (family, code, claim)
+);
 CREATE TABLE IF NOT EXISTS info (  -- about the project: name and folder
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -313,6 +319,37 @@ class Project:
                 self._db.executemany("UPDATE papers SET work_id = ? WHERE id = ?", [(work_id, i) for i in work["papers"]])
             self._db.execute("DELETE FROM works WHERE id NOT IN (SELECT work_id FROM entries WHERE work_id IS NOT NULL UNION SELECT work_id FROM papers WHERE work_id IS NOT NULL)")
 
+    def rows_of(self, paper_ids):
+        """Everything that is known about these papers, to copy it into another project."""
+        marks = ", ".join("?" * len(paper_ids))
+        parts = {
+            "papers": f"SELECT * FROM papers WHERE id IN ({marks}) ORDER BY id",
+            "entries": f"SELECT * FROM entries WHERE paper_id IN ({marks}) ORDER BY id",
+            "sentences": f"SELECT * FROM sentences WHERE paper_id IN ({marks}) ORDER BY id",
+            "citations": f"SELECT * FROM citations WHERE sentence_id IN (SELECT id FROM sentences WHERE paper_id IN ({marks})) ORDER BY id",
+            "cited_entries": f"SELECT x.* FROM cited_entries x JOIN entries e ON e.id = x.entry_id WHERE e.paper_id IN ({marks}) ORDER BY x.rowid",
+            "choices": f"SELECT * FROM choices WHERE paper_id IN ({marks})",
+            "settled": f"SELECT * FROM settled WHERE paper_id IN ({marks})",
+        }
+        with self._lock:
+            found = {table: list(map(dict, self._db.execute(query, tuple(paper_ids)))) for table, query in parts.items()}
+            works = {row["work_id"] for table in ("papers", "entries") for row in found[table]} - {None}
+            return {**found, "works": [row for row in map(dict, self._db.execute("SELECT * FROM works ORDER BY id")) if row["id"] in works]}
+
+    def add_papers(self, rows, files):
+        """Copy papers of another project, rows from rows_of. files: their new file names by ID. Everything gets a new ID here."""
+        ids = {"works": {}, "papers": {}, "entries": {}, "sentences": {}, "citations": {}}
+        links = {"work_id": "works", "paper_id": "papers", "entry_id": "entries", "sentence_id": "sentences", "citation_id": "citations"}
+        with self._lock, self._db:
+            for table in ("works", "papers", "entries", "sentences", "citations", "cited_entries", "choices", "settled"):
+                for row in rows[table]:
+                    new = {name: ids[links[name]][value] if name in links and value is not None else value for name, value in row.items() if name != "id"}
+                    if table == "papers":
+                        new.update(file=files[row["id"]], markdown="")  # the reader's full text stays in the first project, to save space
+                    number = self._db.execute(f"INSERT INTO {table} ({', '.join(new)}) VALUES ({', '.join('?' * len(new))})", tuple(new.values())).lastrowid
+                    if table in ids:
+                        ids[table][row["id"]] = number
+
     def works(self):
         """All works. collected: it is one of the user's papers. cited_by: how many introductions cite it."""
         query = """
@@ -414,7 +451,8 @@ class Project:
                 gone = self._db.execute("SELECT value FROM info WHERE key = ?", (f"changes:{row['family']}",)).fetchone()
                 self._db.execute("INSERT OR REPLACE INTO info VALUES (?, ?)", (f"changes:{row['family']}", str(row["cost"] + (float(gone[0]) if gone else 0.0))))
             self._db.execute("DELETE FROM drafts WHERE id = ?", (draft_id,))
-            self._db.execute("DELETE FROM marks WHERE family NOT IN (SELECT COALESCE(family, id) FROM drafts)")
+            for table in ("marks", "kept"):
+                self._db.execute(f"DELETE FROM {table} WHERE family NOT IN (SELECT COALESCE(family, id) FROM drafts)")
 
     def marks(self, family):
         """{(work, claim): whether it fits}, as the user has marked the citations of a draft."""
@@ -428,6 +466,15 @@ class Project:
                 self._db.execute("DELETE FROM marks WHERE family = ? AND work = ? AND claim = ?", (family, work, claim))
             else:
                 self._db.execute("INSERT OR REPLACE INTO marks VALUES (?, ?, ?, ?)", (family, work, claim, int(fits)))
+
+    def kept(self, family):
+        """{(code, claim)}: what the user wants to keep as it is in a draft."""
+        with self._lock:
+            return {(row["code"], row["claim"]) for row in self._db.execute("SELECT code, claim FROM kept WHERE family = ?", (family,))}
+
+    def keep(self, family, codes, claim, kept):
+        with self._lock, self._db:
+            self._db.executemany("INSERT OR IGNORE INTO kept VALUES (?, ?, ?)" if kept else "DELETE FROM kept WHERE family = ? AND code = ? AND claim = ?", [(family, code, claim) for code in codes])
 
     def end_drafts(self):
         """Drafts that were being written when the app ended."""

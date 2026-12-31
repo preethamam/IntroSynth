@@ -16,13 +16,15 @@ from .follow import PLAN, Unusable as UnusableChange, change_in_parts, most_give
 from .ideas import incomplete, keep_wordings, questions_of, suggest, wanted_of, with_wordings, without_wordings
 from .original import make_original
 from .parts import Unusable, write_parts
-from .prompts import TONES, messages, read_rewritten, rewrite_messages, same_messages
-from .strongest import AUTOMATIC, fewer, only_strongest
-from .support import make_supported, read_same, same_form
+from .prompts import TONES, messages, read_rewritten, rewrite_messages, same_messages, sense_messages
+from .spread import spread
+from .strongest import ALL, AUTOMATIC, fewer, only_strongest
+from .support import make_supported, read_same, read_slips, same_form, sense_form
 from .writer import SPARE, THINKING, DraftError, body, write
 
 PROPOSED_WORDS = 400  # in one answer of a model on this computer, which gets three sentences at a time
 SAME_WORDS = 150  # to judge one new sentence
+SENSE_WORDS = 60  # to find a word in it that makes no sense
 SAVE_EVERY = 5.0  # seconds, so that little is lost if the computer fails
 NEEDS_MARK = ("anthropic/",)  # these reuse the material only if it is marked
 
@@ -67,7 +69,16 @@ def _same_here(pairs, write, small, stop):
             return None
         return read_same(result["text"], 1)[0] if result["finish"] == "stop" else None
 
+    def nonsense(sentence):
+        try:
+            result = write("", local.body(sense_messages([plain(sentence)]), SENSE_WORDS, sense_form(1)), stop, lambda: None, lambda _: None, openrouter.ask)
+        except DraftError:
+            return ""
+        return read_slips(result["text"], [plain(sentence)])[0] if result["finish"] == "stop" else ""
+
     def one(pair):
+        if small and (wrong := nonsense(pair[1])):  # it also writes words that only look like the right ones, and the comparison overlooks them
+            return False, f'This makes no sense: "{wrong}".'
         verdict = look(pair)
         if verdict and verdict[0] and small:  # in a test, this found half of the changed meanings that it had overlooked
             back = look(pair[::-1])
@@ -96,11 +107,11 @@ def _room(parts, change):
 def _applied(change, result):
     """The answer of the model put into the draft. A change that is not complete is not used, because it could leave half a paragraph."""
     if result["finish"] == "stopped":
-        raise DraftError("You stopped this change. The earlier version is as it was.")
+        raise DraftError("You stopped this change. The earlier version is unchanged.")
     if result["finish"] == "length":
         raise DraftError("The change became too long and was not finished. Ask for less at a time, or select a part of the text.")
     if result["finish"] != "stop":
-        raise DraftError("The connection to the model broke off. The earlier version is as it was. Try again.")
+        raise DraftError("The connection to the model broke off. The earlier version is unchanged. Try again.")
     try:
         return {**result, "text": change.apply(result["text"])}
     except UnusableChange as error:
@@ -307,11 +318,28 @@ class DraftRuns:
                     self._declined.add(unasked)
                 self._state.update(active=False, stopping=False, helping={}, failed={draft["id"]: problem} if problem else {})
 
-    def fewer(self, draft, material, choice, marks):
-        """The text of a finished draft with only the strongest citations behind each claim, and its problems. It needs no language model and changes no words."""
+    def fewer(self, draft, material, choice, marks, checker=""):
+        """The text of a finished draft with only the strongest citations behind each claim, and its problems. No words change.
+        checker: the model on this computer that says whether another paper can take the place of one that is cited too often. Without it, only works that already stand beside it can."""
         closeness = self._closeness([source.text for source in material.sentences[:1]])  # only claims are compared, with what the papers say about the cited works
         try:
-            return fewer(draft["text"], draft["problems"], material.about, closeness.likeness, choice, marks)
+            thin = lambda more=None: fewer(draft["text"], draft["problems"], material.about, closeness.likeness, choice, marks, more)
+            if not checker:
+                return thin()
+            stop = threading.Event()
+
+            def moved(writer):
+                def ask(content, form, words):
+                    result = writer.write("", local.body(content, words, form), stop, lambda: None, lambda _: None, openrouter.ask)
+                    return result["text"] if result["finish"] == "stop" else None
+
+                return lambda text, doubt, sure: spread(text, material.about, closeness.likeness, ask, doubt, sure)
+
+            try:
+                with self._local_writer(checker, local.CHECK_TOKENS, SLOTS, stop) as writer:
+                    return thin(moved(writer))
+            except DraftError:  # there is no room for the model now
+                return thin()
         finally:
             closeness.close()
 
@@ -477,7 +505,7 @@ class DraftRuns:
 
             try:
                 if self._stop.is_set():
-                    raise DraftError("Stopped before it was begun. It has cost nothing.")
+                    raise DraftError("Stopped before it began. It has cost nothing.")
                 if sum(spent) + expected["cost"] > limit:
                     raise DraftError("Not written, because the drafts before it have used up your spending limit.")
                 if model.get("parts") or change and model.get("local"):
@@ -522,7 +550,8 @@ class DraftRuns:
                     return only_strongest(text, material.about, closeness.likeness, density, doubt)
 
                 most, corrected = (None, None) if here else checks(words)
-                text, notes = make_supported(text, material.about, check, local.CHECK_BATCH if here else CHECK_BATCH, most, corrected, skip, None if change else choose)
+                text, notes = make_supported(text, material.about, check, local.CHECK_BATCH if here else CHECK_BATCH, most, corrected, skip, None if change else choose,
+                                             (lambda text: spread(text, material.about, closeness.likeness, check)) if here and not change and density != ALL else None)
             text, more = make_original(text, material, closeness, None if free else words, rewrite if whole else lambda _: None, notes, skip, same)
             problems += ([notes[None]] if None in notes else []) + more
             if change:

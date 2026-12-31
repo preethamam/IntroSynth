@@ -8,6 +8,7 @@ import json
 import re
 
 from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
 
 from .check import OTHER_CITATION, cited, plain
 from .original import _numbers, places
@@ -17,6 +18,7 @@ LETTERS = 600  # of one sentence of evidence
 KEPT = 0.5  # of the longer words of a correction must stand in the old sentence: otherwise it says something else, only to suit the citation
 ABOUT_ITSELF = re.compile(r"\b(?:cited (?:work|paper|stud)|the evidence|this citation|the citation)", re.I)
 TOGETHER = 4  # questions at the same time
+LOOKS_ALIKE = 0.6  # a slip and what was meant
 WEIGHT = {"yes": 0, "partly": 1, "no": 2}
 MESSAGES = {
     "support": "The app doubts that these citations support their sentences. Compare them with their sources, then correct the sentence or choose another work.",
@@ -127,6 +129,24 @@ def read_same(answer, count):
     return [(one["same"] == "yes", str(one.get("differs", "")).strip()) if isinstance(one, dict) and one.get("same") in ("yes", "no") else None for one in found]
 
 
+def sense_form(count):
+    words = {"type": "string", "maxLength": 80}
+    return _form(count, {"type": "object", "properties": {"slip": words, "meant": words}, "required": ["slip", "meant"]})
+
+
+def read_slips(answer, sentences):
+    """[the words of each sentence that are a slip, or "", ...]. What was meant must look like them: a small model also names words that it only does not like."""
+    def one(found, sentence):
+        slip, meant = (" ".join(re.findall(r"[\w-]+", str(found.get(name, "")).lower())) for name in ("slip", "meant")) if isinstance(found, dict) else ("", "")
+        there = " ".join(re.findall(r"[\w-]+", sentence.lower()))
+        if not slip or not meant or slip == meant or f" {slip} " not in f" {there} ":
+            return ""
+        a, b = (" ".join(sorted(text.replace("-", "").split())) for text in (slip, meant))
+        return slip if a.replace(" ", "") != b.replace(" ", "") and SequenceMatcher(None, a, b, autojunk=False).ratio() >= LOOKS_ALIKE else ""
+
+    return [one(_read(answer).get(str(number)), sentence) for number, sentence in enumerate(sentences, 1)]
+
+
 def correct_messages(chosen, about):
     """chosen: [(sentence, {work: (verdict, reason)})]"""
     pairs = [pair for sentence, _ in chosen for pair in pairs_of(sentence, about)]
@@ -150,27 +170,31 @@ def _groups(items, size):
     return [items[at:at + size] for at in range(0, len(items), size)]
 
 
-def make_supported(text, about, ask, batch, most=None, words=None, skip=frozenset(), choose=None):
+def judged(pairs, about, ask, batch):
+    """{(work, sentence): (verdict, reason) or None}. ask, batch: as in make_supported."""
+    def one(group):
+        return read_verdicts(ask(judge_messages(group, about), verdict_form(len(group)), 40 * len(group)) or "", len(group))
+
+    groups = _groups(pairs, batch)
+    with ThreadPoolExecutor(TOGETHER) as threads:
+        return {pair: verdict for group, verdicts in zip(groups, threads.map(one, groups)) for pair, verdict in zip(group, verdicts)}
+
+
+def make_supported(text, about, ask, batch, most=None, words=None, skip=frozenset(), choose=None, spread=None):
     """Give the text and notes about its sentences: {sentence: {code, message, works}}, with None as the key of a note on the whole text.
 
     ask: gets messages, the form of the answer and how many words it may have, and gives the answer or None.
     most, words: at most so many citations are judged at first, and so many words are corrected, because an online model costs money.
     skip: sentences that were checked before.
     choose: gets the text and doubt(work, sentence), and gives the text with only the strongest citations. It comes before the corrections, so that no sentence is changed for a work that goes anyway.
+    spread: gets the finished text and gives it with other sources for works that are cited too often, and notes about these sentences, see spread.py.
     """
     spans = places(text)
     sentences = [text[start:end] for start, end in spans]
     unsure = False
 
     def judge(pairs):
-        """{(work, sentence): (verdict, reason) or None}"""
-        def one(group):
-            answer = ask(judge_messages(group, about), verdict_form(len(group)), 40 * len(group))
-            return read_verdicts(answer or "", len(group))
-
-        groups = _groups(pairs, batch)
-        with ThreadPoolExecutor(TOGETHER) as threads:
-            return {pair: verdict for group, verdicts in zip(groups, threads.map(one, groups)) for pair, verdict in zip(group, verdicts)}
+        return judged(pairs, about, ask, batch)
 
     def doubts_of(sentence, verdicts):
         found = {work: verdicts.get((work, sentence)) for work, _ in pairs_of(sentence, about)}
@@ -231,4 +255,15 @@ def make_supported(text, about, ask, batch, most=None, words=None, skip=frozense
     notes.update({sentences[number]: {"code": "support", "message": MESSAGES["support"], "works": [{"work": work, "verdict": verdict, "reason": reason} for work, (verdict, reason) in wrong[number].items()]} for number in sorted(wrong)})
     if unsure:
         notes[None] = {"code": "unsure", "message": MESSAGES["unsure"], "text": ""}
-    return "".join(parts) + text[at:], notes
+    text = "".join(parts) + text[at:]
+    if spread:
+        before = sentences
+        text, moved = spread(text)
+        now = [text[start:end] for start, end in places(text)]
+        for number, note in moved.items():
+            old = notes.pop(before[number], None)
+            if old and "works" in old:
+                works = [one for one in old["works"] if one["work"] in cited(now[number])]
+                old = {**old, "works": works} if works else None
+            notes[now[number]] = old if old and old["code"] == "support" else {name: value for name, value in note.items() if name != "taken"}
+    return text, notes

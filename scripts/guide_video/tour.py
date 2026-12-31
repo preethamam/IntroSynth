@@ -1,7 +1,7 @@
 """The guide's video: what is said and what happens on the screen meanwhile. Keep it in step with the app and with web/src/HelpPage.tsx."""
 
 SAY = {
-    "welcome": "Welcome to IntroSynth. It reads the introductions of your research papers, checks their citations, and helps you to write a cited introduction of your own. This tour shows every step.",
+    "welcome": "Welcome to IntroSynth. It reads the introductions of your research papers, checks their citations, and helps you write a cited introduction of your own. This tour shows every step.",
     "first": "On the first start, the app installs its reading tools by itself. That takes about fifteen minutes, and you don't have to do anything.",
     "project": "Everything begins with a project. A project is one folder of PDFs on the same topic. Press Choose folder, and look for your folder.",
     "create": "The app counts the PDFs in it. Here there are four. Press Use this folder, and then Create project. Your PDFs are never changed, moved or uploaded.",

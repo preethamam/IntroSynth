@@ -70,7 +70,7 @@ export function FolderPicker({ title, start, done }: { title: string; start?: st
           {folder?.folders.map((one) => (
             <li key={one.path}><button type="button" data-tip="Open this folder" onClick={() => open(one.path)}><Icon name="projects" /> {one.name}</button></li>
           ))}
-          {folder && folder.folders.length === 0 && <li className="quiet">There are no folders in here.</li>}
+          {folder && folder.folders.length === 0 && <li className="quiet">No folders here.</li>}
         </ul>
       </div>
       <p className="quiet" role="status">{folder ? `PDF files directly in this folder: ${folder.pdfs}` : "Looking…"}</p>
